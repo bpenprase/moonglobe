@@ -26,6 +26,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-famil
 .k-gal{color:var(--gal);font-size:11px}
 .k-show{color:var(--show);font-size:11.5px}
 .k-grid{color:var(--gold);font-size:10.5px;opacity:.8;pointer-events:none;font-variant-numeric:tabular-nums}
+.k-pole{color:#f2f5ff;font-size:11.5px;font-weight:600;letter-spacing:.04em;pointer-events:none}
+.k-eclpole{color:#e8c96a;font-size:10.5px;pointer-events:none;opacity:.9}
+.k-prec{color:#7fe6cc;font-size:10.5px;font-weight:500;pointer-events:none;font-variant-numeric:tabular-nums}
+.k-prec.now{color:#ffffff;font-weight:700;font-size:11px}
+.k-eq{color:#9cc3ff;font-size:10.5px;pointer-events:none;letter-spacing:.06em}
 .dso::before{content:"";display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:-1px;border:1.5px solid currentColor;border-radius:50%}
 .t-gal::before{width:13px;height:6px;transform:rotate(-25deg);vertical-align:1px}
 .t-oc::before{border-style:dotted}
@@ -175,11 +180,24 @@ details a{color:#9cc8ff}
     <label class="chk"><input type="checkbox" id="L-show"><span class="sw" style="background:var(--show)"></span>Other bright showpieces</label>
     <label class="chk"><input type="checkbox" id="L-mw" checked><span class="sw" style="background:#8794b8"></span>Milky Way</label>
     <label class="chk"><input type="checkbox" id="L-grid" checked><span class="sw" style="background:#4d6fa3"></span>Right ascension &amp; declination grid</label>
-    <label class="chk"><input type="checkbox" id="L-ecl" checked><span class="sw" style="background:#d9b44a"></span>Ecliptic (path of the Sun)</label>
     <label class="chk"><input type="checkbox" id="L-galeq"><span class="sw" style="background:#b48ad9"></span>Galactic equator</label>
     <div class="row" style="margin-top:9px"><label>Label density</label><span class="val" id="lblCount"></span></div>
     <div class="seg" id="density"><button data-v="1.6">Fewer</button><button data-v="1" class="on">Normal</button><button data-v="0.6">More</button></div>
     <div class="note">Fainter stars and more names appear as you zoom in.</div>
+  </div>
+
+  <div class="sec">
+    <h2>Reference lines</h2>
+    <label class="chk"><input type="checkbox" id="L-poles"><span class="sw" style="background:#f2f5ff"></span>North and south celestial poles</label>
+    <label class="chk"><input type="checkbox" id="L-eq"><span class="sw" style="background:#7fb3ff"></span>Celestial equator</label>
+    <label class="chk"><input type="checkbox" id="L-ecl" checked><span class="sw" style="background:#d9b44a"></span>Ecliptic (path of the Sun)</label>
+    <label class="chk"><input type="checkbox" id="L-prec"><span class="sw" style="background:#5fd8bb"></span>Precession circles</label>
+    <div id="precOpts" style="display:none;margin:2px 0 6px 22px">
+      <div class="note" style="margin-top:0">Earth's axis wobbles like a top, so each celestial pole traces a circle 23.4° in radius around the
+        ecliptic pole once every 25,800 years. The labels show where the pole points every 1,000 years. Thuban was the pole star around
+        2800 BC, Polaris is the pole star today, and Vega will be close to the pole around AD 14,000.</div>
+      <div class="btns" style="margin-top:7px"><button class="btn" id="goNorthPrec">Go to the north circle</button><button class="btn" id="goSouthPrec">Go to the south circle</button></div>
+    </div>
   </div>
 
   <div class="sec">
@@ -303,14 +321,15 @@ function pushPolyline(out, pts, greatCircle, step = 1.5) {
     }
   }
 }
-const gridL = lineLayer(0x4d6fa3, 0.30, 1), eqL = lineLayer(0x6f93cc, 0.55, 1), eclL = lineLayer(0xd9b44a, 0.6, 1), galL = lineLayer(0xb48ad9, 0.5, 1);
+const gridL = lineLayer(0x4d6fa3, 0.30, 1), eqL = lineLayer(0x7fb3ff, 0.85, 1), eclL = lineLayer(0xd9b44a, 0.6, 1), galL = lineLayer(0xb48ad9, 0.5, 1);
+const poleL = lineLayer(0xf2f5ff, 0.9, 1), precL = lineLayer(0x5fd8bb, 0.8, 1), eclPoleL = lineLayer(0xd9b44a, 0.75, 1);
 const boundL = lineLayer(0xc8935a, 0.42, 2), figL = lineLayer(0x6fa8dc, 0.62, 4), rosterL = lineLayer(0xffbe78, 0.95, 5);
 rosterL.visible = false;
 { // grid, equator, ecliptic, galactic equator
   const g = [], e = [];
   for (let ra = 0; ra < 360; ra += 15) { const p = []; for (let d = -80; d <= 80; d += 2) p.push([ra, d]); pushPolyline(g, p, false); }
   for (let d = -80; d <= 80; d += 10) { if (d === 0) continue; const p = []; for (let ra = 0; ra <= 360; ra += 2) p.push([ra, d]); pushPolyline(g, p, false); }
-  const p0 = []; for (let ra = 0; ra <= 360; ra += 2) p0.push([ra, 0]); pushPolyline(e, p0, false);
+  const p0 = []; for (let ra = 0; ra <= 360; ra += 2) p0.push([ra, 0]); pushPolyline(e, p0, false); pushPolyline(g, p0, false);
   setSegments(gridL, g); setSegments(eqL, e);
   const ecl = [], eps = 23.4393 * DEG; let prev = null;
   for (let l = 0; l <= 360; l += 2) { const L = l * DEG, q = fromStd(Math.cos(L), Math.sin(L) * Math.cos(eps), Math.sin(L) * Math.sin(eps)); if (prev) ecl.push(prev.x, prev.y, prev.z, q.x, q.y, q.z); prev = q; }
@@ -494,16 +513,88 @@ function skyWidth() {
   return 2 * Math.atan2(t * Math.sin(a), D - t * Math.cos(a)) / DEG;
 }
 
+
+// ---------------------------------------------------------------- reference lines: celestial poles and precession circles
+// Simplified precession: each celestial pole circles the ecliptic pole at the obliquity (23.44 degrees), moving westward
+// with the equinoxes at the general precession rate of 50.29 arcseconds a year (one turn in about 25,770 years).
+const OBL = 23.4393 * DEG, PREC_RATE = 50.2879 / 3600;          // degrees per year
+// a point given in J2000 ecliptic coordinates (longitude, latitude in degrees) -> scene vector
+function eclVec(lon, lat) {
+  const L = lon * DEG, B = lat * DEG, x = Math.cos(B) * Math.cos(L), y = Math.cos(B) * Math.sin(L), z = Math.sin(B);
+  return fromStd(x, y * Math.cos(OBL) - z * Math.sin(OBL), y * Math.sin(OBL) + z * Math.cos(OBL));
+}
+// where the north celestial pole points in a given year (astronomical numbering, so 1 BC is year 0)
+const poleLon = year => 90 - PREC_RATE * (year - 2000);
+const poleAt = (year, south) => south ? eclVec(poleLon(year) + 180, -(90 - OBL / DEG)) : eclVec(poleLon(year), 90 - OBL / DEG);
+const PREC_YEARS = []; for (let y = -10000; y <= 15000; y += 1000) PREC_YEARS.push(y);
+function yearText(y) { return y > 0 ? `AD ${y.toLocaleString('en-US')}` : y === 0 ? 'AD 1' : `${(-y).toLocaleString('en-US')} BC`; }
+{
+  const pl = [], pr = [], ep = [];
+  const ring = (out, center, r, n = 48) => {           // small circle of angular radius r (degrees) around a scene vector
+    const c = center.clone().normalize(), e1 = new THREE.Vector3(0, 1, 0).cross(c); if (e1.length() < 1e-6) e1.set(1, 0, 0); e1.normalize();
+    const e2 = c.clone().cross(e1), a = r * DEG; let prev = null;
+    for (let k = 0; k <= n; k++) { const t = k / n * 2 * Math.PI, q = c.clone().multiplyScalar(Math.cos(a)).addScaledVector(e1, Math.sin(a) * Math.cos(t)).addScaledVector(e2, Math.sin(a) * Math.sin(t));
+      if (prev) out.push(prev.x, prev.y, prev.z, q.x, q.y, q.z); prev = q; }
+  };
+  // a point a small offset (degrees east, degrees north) from a position
+  function eclOrEqOffset(c, [dx, dy]) { const v = vec(c.ra, c.dec), n = new THREE.Vector3(0, 1, 0), east = n.clone().cross(v); if (east.length() < 1e-6) east.set(1, 0, 0); east.normalize();
+    const north = v.clone().cross(east).normalize(); return v.clone().addScaledVector(east, dx * DEG).addScaledVector(north, dy * DEG).normalize(); }
+  // celestial poles: a ring around a small ring
+  for (const dec of [90, -90]) { const v = vec(0, dec); ring(pl, v, 1.2); ring(pl, v, 0.25, 16); }
+  // precession circles around both ecliptic poles, with a tick every 1,000 years and a finer one every 500
+  for (const south of [false, true]) {
+    const eclPole = eclVec(0, south ? -90 : 90);
+    ring(pr, eclPole, OBL / DEG, 360);
+    for (let y = -10000; y <= 15000; y += 500) {
+      const lon = poleLon(y) + (south ? 180 : 0), lat = (south ? -1 : 1) * (90 - OBL / DEG), len = y % 1000 === 0 ? 0.9 : 0.45;
+      const a = eclVec(lon, lat - len), b = eclVec(lon, lat + len);       // a short tick across the circle
+      pr.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+    ring(ep, eclPole, 0.6, 20);
+    const c = toRaDec(eclPole); for (const off of [[-1.1, 0], [1.1, 0], [0, -1.1], [0, 1.1]]) { const q = eclOrEqOffset(c, off), v = eclPole; ep.push(v.x, v.y, v.z, q.x, q.y, q.z); }
+  }
+  setSegments(poleL, pl); setSegments(precL, pr); setSegments(eclPoleL, ep);
+}
+// labels for the reference lines (placed before other labels, so star names make room for them)
+function refLabels(W, H, out, C, boxes) {
+  const put = (v, text, cls, dx = 0, dy = 0, center = true) => {
+    if (out ? v.dot(C) < 1.02 : v.dot(camDir) < 0.15) return;
+    tmp.copy(v).project(camera); if (tmp.z > 1) return;
+    const sx = (tmp.x * 0.5 + 0.5) * W + dx, sy = (-tmp.y * 0.5 + 0.5) * H + dy;
+    if (sx < -40 || sx > W + 40 || sy < -10 || sy > H + 10) return;
+    const fs = 11, w = text.length * fs * 0.58 + 4, h = fs + 4, x0 = center ? sx - w / 2 : sx, y0 = sy - h / 2;
+    for (const b of boxes) if (x0 < b[2] && x0 + w > b[0] && y0 < b[3] && y0 + h > b[1]) return;
+    boxes.push([x0 - 2, y0 - 1, x0 + w + 2, y0 + h + 1]);
+    const el = getLabel(); el._it = null; el.textContent = text; el.className = 'lbl ' + cls;
+    el.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`;
+  };
+  if (layers.poles) { put(vec(0, 90), 'North celestial pole', 'k-pole', 14, 0, false); put(vec(0, -90), 'South celestial pole', 'k-pole', 14, 0, false); }
+  if (layers.prec) {
+    put(eclVec(0, 90), 'North ecliptic pole', 'k-eclpole', 0, 14); put(eclVec(0, -90), 'South ecliptic pole', 'k-eclpole', 0, -14);
+    // year labels just outside each circle; skip some when zoomed far out so they do not crowd
+    const sw = skyWidth(), every = sw > 110 ? 3000 : sw > 70 ? 2000 : 1000;
+    for (const south of [false, true]) for (const y of PREC_YEARS) {
+      if (y !== 2000 && (y % every)) continue;
+      const lon = poleLon(y) + (south ? 180 : 0), lat = (south ? -1 : 1) * (90 - OBL / DEG - 2.3);
+      put(eclVec(lon, lat), y === 2000 ? 'AD 2000 (now)' : yearText(y), 'k-prec' + (y === 2000 ? ' now' : ''));
+    }
+  }
+  if (layers.eq && !layers.grid) for (const ra of [0, 90, 180, 270]) put(vec(ra, 0), 'celestial equator', 'k-eq', 0, -9);
+}
+$('goNorthPrec').onclick = () => { const c = toRaDec(eclVec(0, 90)); flyTo(c.ra, c.dec, 70); };
+$('goSouthPrec').onclick = () => { const c = toRaDec(eclVec(0, -90)); flyTo(c.ra, c.dec, 70); };
+
 // ---------------------------------------------------------------- render state for each point of view
-const layers = { names: true, lines: true, bounds: false, con: true, flam: false, mes: true, gal: true, show: false, mw: true, grid: true, ecl: true, galeq: false };
+const layers = { names: true, lines: true, bounds: false, con: true, flam: false, mes: true, gal: true, show: false, mw: true, grid: true, ecl: true, galeq: false, poles: false, eq: false, prec: false };
 let density = 1;
 function setDepth(on) {
-  for (const o of [gridL, eqL, eclL, galL, boundL, figL, rosterL, starPts, ...flam.plates]) { o.material.depthTest = on; o.material.needsUpdate = true; }
+  for (const o of [gridL, eqL, eclL, galL, poleL, precL, eclPoleL, boundL, figL, rosterL, starPts, ...flam.plates]) { o.material.depthTest = on; o.material.needsUpdate = true; }
   mwMat.depthWrite = on; mwMat.transparent = !on; mwMat.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending; mwMat.side = on ? THREE.FrontSide : THREE.DoubleSide;
   mwMesh.scale.setScalar(on ? 0.995 : 1.02); mwMat.needsUpdate = true;
 }
 function updateLayers() {
-  gridL.visible = layers.grid; eqL.visible = layers.grid; eclL.visible = layers.ecl; galL.visible = layers.galeq;
+  gridL.visible = layers.grid; eqL.visible = layers.eq; eclL.visible = layers.ecl; galL.visible = layers.galeq;
+  poleL.visible = layers.poles; precL.visible = eclPoleL.visible = layers.prec; $('precOpts').style.display = layers.prec ? '' : 'none';
   boundL.visible = layers.bounds; figL.visible = layers.lines; flam.group.visible = layers.flam;
   if (layers.flam) loadFlamsteedImages();
   $('flamOpts').style.display = layers.flam ? '' : 'none';
@@ -552,6 +643,7 @@ function updateLabels() {
   cand.sort((a, b) => b.pri - a.pri);
   const maxLabels = Math.round((sw > 90 ? 90 : sw > 40 ? 140 : 200) / Math.sqrt(density));
   const boxes = [];
+  refLabels(W, H, out, C, boxes);
   for (const c of cand) {
     if (used >= maxLabels) break;
     const k = c.it.kind, isDso = k === 'mes' || k === 'gal' || k === 'show';

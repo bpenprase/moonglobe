@@ -210,6 +210,12 @@ The sky as a sphere, at `https://bpenprase.github.io/moonglobe/sky/`. Look out f
   each piece of sky is drawn from one plate, so the figures join up across plate edges. **Engraving** shows the figures
   as light lines on the night sky; **Printed plate** shows them as dark ink on parchment. The images (about 14 MB)
   load the first time the layer is turned on.
+- **Reference lines**: a group of checkboxes for the north and south celestial poles, the celestial equator, the ecliptic
+  and the precession circles. Each precession circle is centered on an ecliptic pole with a radius of 23.44 degrees, and
+  the pole moves around it at the general precession rate (50.29 arcseconds a year, one turn in about 25,770 years). Ticks
+  mark every 500 years and labels every 1,000 years from 10,000 BC to AD 15,000 (fewer labels when zoomed out), with
+  "AD 2000 (now)" at today's pole. The simplified circle puts the pole within 0.2 degrees of Thuban around 2850 BC and
+  0.5 degrees of Polaris around AD 2100, and within about 5 degrees of Vega around AD 13,800. Buttons fly to either circle.
 - **Class list**: **Load list** reads a CSV or Excel file (or **Paste list**) with a student name in the first column
   and a constellation, star or deep-sky object in the second. With **Show student names** checked, each assigned
   constellation's figure is drawn in orange with a tag below its name. Each star or object gets a ring and a tag. The
