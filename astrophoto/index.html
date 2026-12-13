@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astrophoto Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:ital,wght@0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#020306;--panel:rgba(14,19,32,.9);--line:rgba(160,180,220,.16);--text:#e6ebf5;--muted:#9aa6bd;--gold:#e2b45c;--hz:#5fe3ff;--sky:#8fb8ff;--fg:#e8b37a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;left:0;top:0;touch-action:none;cursor:grab;background:#000}
+#cv.dragging{cursor:grabbing}
+#cv.draw,#cv.line,#cv.points{cursor:crosshair}
+#panel{position:fixed;top:14px;left:14px;width:340px;max-height:calc(100% - 28px);overflow:auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:16px 16px 12px;box-shadow:0 10px 40px rgba(0,0,0,.45);
+  scrollbar-width:thin;transition:transform .25s;z-index:5}
+#panel.hidden{transform:translateX(calc(-100% - 20px))}
+h1{font-family:Spectral,serif;font-weight:600;font-size:22px;margin:0 0 2px;line-height:1.15}
+.sub{color:var(--muted);font-size:12px;margin:4px 0 12px;line-height:1.5}
+.xlink{color:#9cc8ff;text-decoration:none}.xlink:hover{text-decoration:underline}
+.sec{border-top:1px solid var(--line);padding:11px 0 9px}
+.sec h2{font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--gold);margin:0 0 8px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:7px;user-select:none}
+.sec h2::before{content:'';width:0;height:0;border-left:5px solid var(--gold);border-top:4px solid transparent;border-bottom:4px solid transparent;transform:rotate(90deg);transition:transform .15s}
+.sec.closed h2::before{transform:none}
+.sec h2:hover{color:#f3cf86}
+.sec h2 .num{display:inline-flex;width:17px;height:17px;border-radius:50%;background:rgba(226,180,92,.18);color:var(--gold);font-size:10px;align-items:center;justify-content:center;letter-spacing:0}
+.sec h2 .sum{margin-left:auto;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:500;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.sec.closed{padding-bottom:4px}.sec.closed>h2{margin-bottom:6px}
+.sec.closed>*:not(h2){display:none!important}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.row label{flex:1}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;cursor:pointer}
+.chk input{accent-color:var(--gold);width:15px;height:15px;margin:0}
+.seg{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{flex:1;background:none;border:0;color:var(--muted);font:500 12px Inter,sans-serif;padding:6px 3px;border-radius:7px;cursor:pointer;line-height:1.2}
+.seg button.on{background:rgba(226,180,92,.18);color:var(--text)}
+.btn{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);font:500 12.5px Inter,sans-serif;padding:7px 9px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:rgba(226,180,92,.5)}
+.btn:disabled{opacity:.45;cursor:default}.btn:disabled:hover{border-color:var(--line)}
+.btn.gold{background:rgba(226,180,92,.16);border-color:rgba(226,180,92,.6);font-weight:600}
+.btn.on{background:rgba(95,227,255,.14);border-color:rgba(95,227,255,.6)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.wide{width:100%}
+select,.num{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--text);font:13px Inter,sans-serif;padding:7px 9px;outline:none;color-scheme:dark}
+select{width:100%}
+.sl{display:grid;grid-template-columns:92px 1fr 46px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0}
+.sl output{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right;font-size:12px}
+input[type=range]{width:100%;accent-color:var(--gold);margin:2px 0}
+.note{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+.note b{color:var(--text);font-weight:500}
+.hist{width:100%;height:56px;display:block;margin:2px 0 6px;border-radius:6px;background:rgba(255,255,255,.03)}
+table.info{width:100%;border-collapse:collapse;font-size:12px}
+table.info td{padding:2px 0;vertical-align:top}
+table.info td:first-child{color:var(--muted);width:42%}
+details{font-size:11.5px;color:var(--muted);line-height:1.5}
+details summary{cursor:pointer;color:var(--text);font-size:12px}
+#toggle{position:fixed;top:14px;left:14px;z-index:6;display:none;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
+#hide{position:absolute;top:12px;right:12px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;line-height:1}
+#readout{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;
+  padding:7px 16px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;z-index:4;max-width:calc(100vw - 140px);overflow:hidden;text-overflow:ellipsis}
+#readout b{color:var(--text);font-weight:500}
+#zoomCtl{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;z-index:4}
+#zoomCtl button{width:44px;height:36px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);font:600 15px Inter,sans-serif;cursor:pointer}
+#zoomCtl button.sm{font-size:11.5px}
+#zoomCtl button:hover{border-color:rgba(226,180,92,.5)}
+#zv{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;padding:2px 0}
+#viewBar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;display:none}
+#viewBar .seg{border:0;background:none}
+#viewBar .seg button{padding:6px 12px;font-size:12.5px}
+#welcome{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:3;pointer-events:none}
+#welcome .box{pointer-events:auto;text-align:center;max-width:470px;padding:28px 30px;border:2px dashed rgba(160,180,220,.3);border-radius:18px;background:rgba(10,14,24,.6)}
+#welcome h3{font-family:Spectral,serif;font-weight:600;font-size:24px;margin:0 0 8px}
+#welcome p{color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 14px}
+#welcome .btns{max-width:360px;margin:0 auto}
+body.dropping #welcome .box,body.dropping #cv{outline:3px dashed var(--gold);outline-offset:-12px}
+#busy{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:8;background:rgba(0,0,0,.45);font-size:15px}
+#busy span{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 18px}
+#toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:var(--panel);border:1px solid rgba(255,155,138,.6);color:#ffd6cf;border-radius:10px;
+  padding:9px 14px;font-size:13px;z-index:9;display:none;max-width:min(560px,90vw);line-height:1.45}
+@media (max-width:720px){#panel{width:calc(100% - 28px)}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="welcome"><div class="box">
+  <h3>Open a night-sky photo</h3>
+  <p>Choose a JPG or PNG photo of the night sky over a landscape, or drop it anywhere on this page. The studio finds the horizon,
+  removes the glow and gradients from the sky, and lets you adjust the sky and the foreground separately.</p>
+  <div class="btns"><button class="btn gold" id="wOpen">Open a photo…</button><button class="btn" id="wSample">Try the practice image</button></div>
+</div></div>
+<div id="busy"><span id="busyTxt">Working…</span></div>
+<div id="toast"></div>
+<div id="viewBar"><div class="seg" id="show"><button data-v="result" class="on">Result</button><button data-v="orig">Original</button><button data-v="mask">Sky and ground</button><button data-v="model">Sky background</button></div></div>
+
+<button id="toggle">&#9776; Controls</button>
+<aside id="panel">
+  <button id="hide" title="Hide panel">&times;</button>
+  <h1>Astrophoto Studio</h1>
+  <div class="sub"><a class="xlink" href="../">Exploring Space</a> &middot; Astronomy 150 &middot; Models of Time and Space<br>
+    Sky and landscape processing for night photographs</div>
+
+  <div class="sec" id="secImage">
+    <h2><span class="num">1</span>Image</h2>
+    <div class="btns"><button class="btn gold" id="open">Open a photo…</button><button class="btn" id="sample">Practice image</button></div>
+    <input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,image/*" style="display:none">
+    <div id="imgInfo" class="note">No photo loaded.</div>
+  </div>
+
+  <div class="sec" id="secHz">
+    <h2><span class="num">2</span>Horizon</h2>
+    <button class="btn gold wide" id="hzFind" disabled>Find the horizon</button>
+    <div class="note" id="hzNote">The line between the sky and the landscape. The studio finds it automatically; check it and correct it where needed.</div>
+    <div class="seg" id="mode" style="margin-top:8px"><button data-m="pan" class="on">Move the photo</button><button data-m="draw">Draw a correction</button><button data-m="line">Straight line</button></div>
+    <div class="note" id="modeNote">Drag to move the photo. Scroll or pinch to zoom.</div>
+    <div class="sl" style="margin-top:8px"><span>Move line</span><input type="range" id="hzOff" min="-100" max="100" step="1" value="0"><output id="hzOffV">0</output></div>
+    <div class="sl"><span>Edge softness</span><input type="range" id="hzFeather" min="0" max="40" step="1" value="3"><output id="hzFeatherV">3</output></div>
+    <label class="chk"><input type="checkbox" id="hzShow" checked>Show the horizon line</label>
+    <div class="btns" style="margin-top:4px"><button class="btn" id="hzUndo" disabled>Undo last change</button><button class="btn" id="hzAllSky" disabled>No landscape (all sky)</button></div>
+  </div>
+
+  <div class="sec" id="secBg">
+    <h2><span class="num">3</span>Sky background</h2>
+    <div class="note" style="margin-top:0">Light pollution, moonlight and vignetting leave a glow across the sky. The studio samples the sky at a set of points,
+      fits a smooth surface through them and subtracts it from the sky only. The landscape is left alone.</div>
+    <div class="row" style="margin-top:8px"><label for="bgGrid">Sample points</label><select id="bgGrid" style="width:150px"><option value="4x3">12 (4 × 3)</option><option value="5x4" selected>20 (5 × 4)</option><option value="6x5">30 (6 × 5)</option><option value="8x6">48 (8 × 6)</option></select></div>
+    <label class="chk"><input type="checkbox" id="bgHz" checked>Add a row of points just above the horizon</label>
+    <div class="row"><label for="bgOrder">Surface shape</label><select id="bgOrder" style="width:150px"><option value="1">Flat tilt (plane)</option><option value="2">Gentle curve</option><option value="3" selected>More curved</option></select></div>
+    <button class="btn wide" id="bgEdit" disabled>Show and edit the sample points</button>
+    <div class="note" id="bgEditNote" style="display:none">Each point samples the sky in the square around it, ignoring stars. Click a point to leave it out (for example one on the Milky Way, a tree or a bright star), click it again to bring it back, or click empty sky to add one. Points below the horizon are not used.</div>
+    <div class="btns" style="margin-top:8px"><button class="btn gold" id="bgRun" disabled>Remove sky background</button><button class="btn" id="bgReset" disabled>Reset</button></div>
+    <div class="sl" style="margin-top:8px"><span>Strength</span><input type="range" id="bgStrength" min="0" max="100" step="1" value="100"><output id="bgStrengthV">100%</output></div>
+    <div class="sl"><span>Sky level after</span><input type="range" id="bgLevel" min="0" max="40" step="0.5" value="6"><output id="bgLevelV">6%</output></div>
+    <label class="chk"><input type="checkbox" id="bgNeutral" checked>Neutral sky color (removes orange or green casts)</label>
+    <div class="note" id="bgNote"></div>
+  </div>
+
+  <div class="sec closed" id="secSky">
+    <h2><span class="num">4</span>Sky adjustments</h2>
+    <canvas class="hist" id="histSky"></canvas>
+    <div class="sl"><span>Black point</span><input type="range" id="sky_black" min="0" max="60" step="0.5" value="0"><output></output></div>
+    <div class="sl"><span>Brightness</span><input type="range" id="sky_bright" min="-100" max="100" step="1" value="0"><output></output></div>
+    <div class="sl"><span>Contrast</span><input type="range" id="sky_contrast" min="-100" max="100" step="1" value="0"><output></output></div>
+    <div class="sl"><span>Saturation</span><input type="range" id="sky_sat" min="0" max="250" step="1" value="100"><output></output></div>
+    <div class="sl"><span>White point</span><input type="range" id="sky_white" min="40" max="100" step="0.5" value="100"><output></output></div>
+    <div class="btns" style="margin-top:6px"><button class="btn" id="skyAuto" disabled>Auto</button><button class="btn" id="skyReset">Reset</button></div>
+    <div class="note">The histogram shows the finished sky's brightness levels. Raise the black point until the left edge of the hill just touches the left side, then use Brightness to lift the Milky Way.</div>
+  </div>
+
+  <div class="sec closed" id="secFg">
+    <h2><span class="num">5</span>Foreground adjustments</h2>
+    <canvas class="hist" id="histFg"></canvas>
+    <div class="sl"><span>Black point</span><input type="range" id="fg_black" min="0" max="60" step="0.5" value="0"><output></output></div>
+    <div class="sl"><span>Brightness</span><input type="range" id="fg_bright" min="-100" max="100" step="1" value="0"><output></output></div>
+    <div class="sl"><span>Contrast</span><input type="range" id="fg_contrast" min="-100" max="100" step="1" value="0"><output></output></div>
+    <div class="sl"><span>Saturation</span><input type="range" id="fg_sat" min="0" max="250" step="1" value="100"><output></output></div>
+    <div class="sl"><span>White point</span><input type="range" id="fg_white" min="40" max="100" step="0.5" value="100"><output></output></div>
+    <div class="btns" style="margin-top:6px"><button class="btn" id="fgAuto" disabled>Auto</button><button class="btn" id="fgReset">Reset</button></div>
+    <div class="note">A night landscape usually looks best kept fairly dark, with just enough detail to show the shapes of the land.</div>
+  </div>
+
+  <div class="sec closed" id="secSave">
+    <h2><span class="num">6</span>Save the finished image</h2>
+    <select id="saveFmt"><option value="jpg">JPG, full resolution (smaller file)</option><option value="png">PNG, full resolution</option></select>
+    <button class="btn gold wide" id="saveBtn" style="margin-top:8px" disabled>Save the finished image</button>
+    <div class="note" id="saveNote">The preview works on a smaller copy for speed. Saving applies every change to the full-size photo.</div>
+  </div>
+
+  <div class="sec closed" id="secAbout">
+    <h2>About</h2>
+    <details open>
+      <summary>How the studio works</summary>
+      <p>The horizon is found on a small copy of the photo: stars are filtered out, then a path is traced across the photo that follows the strongest
+      change from smooth sky to darker or more textured ground, without jumping too far from one column to the next. It is then refined on the preview.</p>
+      <p>Each background sample point takes the median of the sky in a small square, after setting aside stars. A polynomial surface (a plane, or a
+      2nd or 3rd order curve) is fitted to the points separately for red, green and blue, and subtracted from the sky. A chosen sky level is added back,
+      the same for all three colors when "Neutral sky color" is checked.</p>
+      <p>Brightness uses the midtone stretch common in astronomy software; Contrast uses a gentle S-curve. The sky and the foreground are blended
+      across the horizon with the chosen edge softness.</p>
+      <p>Everything runs in your browser. Photos are not uploaded anywhere. The practice image is computer-generated.</p>
+    </details>
+  </div>
+</aside>
+
+<div id="readout">Open a photo to begin</div>
+<div id="zoomCtl"><button id="zIn" title="Zoom in (+)">+</button><div id="zv">–</div><button id="zOut" title="Zoom out (−)">−</button><button id="zFit" class="sm" title="Fit to window (0)">Fit</button></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const tick = () => new Promise(r => setTimeout(r, 25));
+
+// ---------------------------------------------------------------- state
+const PREVIEW_MAX = 2400;               // longest side of the working copy
+let src = null;                         // { name, bitmap, W, H }
+let work = null;                        // { w, h, s, data (RGBA), lum }
+let hy = null;                          // horizon row for each column of the working copy (before the offset)
+const undo = [];
+let mode = 'pan', show = 'result';
+const view = { zoom: 1, ox: 0, oy: 0 };
+const bg = { points: [], edited: false, box: 21, model: null, levelTouched: false };
+const ADJ0 = { black: 0, bright: 0, contrast: 0, sat: 100, white: 100 };
+const adj = { sky: { ...ADJ0 }, fg: { ...ADJ0 } };
+let needProcess = false, needDraw = true;
+let stroke = null, lineA = null, cursor = null;
+
+// ---------------------------------------------------------------- canvases
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+const workCv = document.createElement('canvas'), outCv = document.createElement('canvas'), auxCv = document.createElement('canvas');
+let outImg = null;
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  needDraw = true; kick(); drawHists();
+}
+addEventListener('resize', resize);
+
+// ---------------------------------------------------------------- loading
+function busy(t) { $('busyTxt').textContent = t; $('busy').style.display = t ? 'flex' : 'none'; }
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { el.style.display = 'none'; }, 7000); }
+async function openBlob(blob, name) {
+  busy('Reading ' + name + '…'); await tick();
+  try {
+    let bm;
+    try { bm = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    catch (e) { throw new Error('The browser could not read this photo. Save it as a JPG or PNG and try again.'); }
+    const Wf = bm.width, Hf = bm.height;
+    if (Wf * Hf > 120e6) throw new Error(`This photo is ${Wf} × ${Hf} pixels, too large for the browser. Try a smaller copy.`);
+    const s = Math.max(1, Math.max(Wf, Hf) / PREVIEW_MAX), w = Math.round(Wf / s), h = Math.round(Hf / s);
+    workCv.width = w; workCv.height = h;
+    const wc = workCv.getContext('2d', { willReadFrequently: true }); wc.imageSmoothingQuality = 'high'; wc.drawImage(bm, 0, 0, w, h);
+    const data = wc.getImageData(0, 0, w, h).data, lum = new Float32Array(w * h);
+    for (let i = 0, j = 0; j < w * h; i += 4, j++) lum[j] = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    if (src && src.bitmap && src.bitmap.close) src.bitmap.close();
+    src = { name, bitmap: bm, W: Wf, H: Hf };
+    work = { w, h, s: Wf / w, data, lum };
+    outCv.width = w; outCv.height = h; outImg = outCv.getContext('2d').createImageData(w, h);
+    // reset everything
+    adj.sky = { ...ADJ0 }; adj.fg = { ...ADJ0 }; syncSliders();
+    bg.model = null; bg.edited = false; bg.levelTouched = false; undo.length = 0;
+    $('hzOff').value = 0; $('hzOffV').textContent = '0';
+    $('hzFeather').value = Math.max(1, Math.round(h / 600)); $('hzFeatherV').textContent = $('hzFeather').value;
+    $('welcome').style.display = 'none'; $('viewBar').style.display = 'block';
+    for (const id of ['hzFind', 'hzAllSky', 'bgEdit', 'bgRun', 'skyAuto', 'fgAuto', 'saveBtn']) $(id).disabled = false;
+    $('bgReset').disabled = true; $('bgNote').textContent = '';
+    $('imgInfo').innerHTML = `<table class="info"><tr><td>File</td><td>${esc(name)}</td></tr><tr><td>Size</td><td>${Wf} × ${Hf} pixels</td></tr>` +
+      (s > 1 ? `<tr><td>Preview</td><td>${w} × ${h} (saving uses the full size)</td></tr>` : '') + '</table>';
+    setShow('result');
+    fitView();
+    busy('Finding the horizon…'); await tick();
+    findHorizon();
+    process(); fitView();
+  } catch (e) { console.error(e); toast(e.message || String(e)); }
+  busy('');
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------------------------------------------------------------- the horizon
+const feather = () => +$('hzFeather').value;                 // working-copy pixels
+const offsetPx = () => +$('hzOff').value / 100 * 0.15 * (work ? work.h : 0);   // the slider moves the line by up to 15% of the height
+function effHy(x) { const i = clamp(Math.round(x), 0, work.w - 1); return hy[i] + offsetPx(); }
+function pushUndo() { undo.push(Float32Array.from(hy)); if (undo.length > 25) undo.shift(); $('hzUndo').disabled = false; }
+
+// find the horizon on a small copy: filter out stars, score each place for a change from sky to ground, then trace the best path across
+function findHorizon() {
+  const w = work.w, h = work.h, Wd = Math.min(480, w), sd = w / Wd, Hd = Math.max(20, Math.round(h / sd));
+  // 1. luminance of the small copy (average of the pixels in each block)
+  const L = new Float32Array(Wd * Hd), cnt = new Float32Array(Wd * Hd);
+  for (let y = 0; y < h; y++) { const yd = Math.min(Hd - 1, Math.floor(y / sd)); for (let x = 0; x < w; x++) { const k = yd * Wd + Math.min(Wd - 1, Math.floor(x / sd)); L[k] += work.lum[y * w + x]; cnt[k]++; } }
+  for (let k = 0; k < L.length; k++) L[k] /= cnt[k] || 1;
+  // 2. a 5 x 5 median removes stars
+  const M = new Float32Array(Wd * Hd), win = new Float32Array(25);
+  for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) {
+    let n = 0; for (let dy = -2; dy <= 2; dy++) { const yy = clamp(y + dy, 0, Hd - 1); for (let dx = -2; dx <= 2; dx++) win[n++] = L[yy * Wd + clamp(x + dx, 0, Wd - 1)]; }
+    M[y * Wd + x] = win.sort()[12];
+  }
+  // 3. texture: how much the filtered brightness changes from pixel to pixel, smoothed
+  const T = new Float32Array(Wd * Hd);
+  for (let y = 1; y < Hd - 1; y++) for (let x = 1; x < Wd - 1; x++) { const k = y * Wd + x; T[k] = Math.abs(M[k + 1] - M[k - 1]) + Math.abs(M[k + Wd] - M[k - Wd]); }
+  // 4. for every column, compare the average brightness and texture just above and just below each row
+  const kk = Math.max(3, Math.round(Hd * 0.025)), S = new Float32Array(Wd * Hd);
+  const dL = new Float32Array(Wd * Hd), dT = new Float32Array(Wd * Hd);
+  const cs = new Float64Array(Hd + 1), ct = new Float64Array(Hd + 1);
+  for (let x = 0; x < Wd; x++) {
+    for (let y = 0; y < Hd; y++) { cs[y + 1] = cs[y] + M[y * Wd + x]; ct[y + 1] = ct[y] + T[y * Wd + x]; }
+    for (let y = kk; y <= Hd - kk; y++) {
+      const up = (cs[y] - cs[y - kk]) / kk, dn = (cs[y + kk] - cs[y]) / kk;
+      const tu = (ct[y] - ct[y - kk]) / kk, td = (ct[y + kk] - ct[y]) / kk;
+      dL[y * Wd + x] = up - dn; dT[y * Wd + x] = td - tu;
+    }
+  }
+  const p99 = a => { const v = Array.from(a).map(Math.abs).filter(q => q > 0).sort((p, q) => p - q); return v[Math.floor(v.length * 0.99)] || 1; };
+  const nL = p99(dL), nT = p99(dT);
+  for (let k = 0; k < S.length; k++) {
+    const l = dL[k] / nL, t = dT[k] / nT;
+    S[k] = Math.max(l, 0) + 0.55 * Math.max(-l, 0) + 0.45 * Math.max(t, 0);
+  }
+  for (let y = 0; y < Hd; y++) { const f = y < 0.08 * Hd ? 0.3 : y > 0.985 * Hd ? 0.2 : 1; for (let x = 0; x < Wd; x++) S[y * Wd + x] *= f; }
+  // 5. the best path across the columns (dynamic programming), allowing steps of a few rows per column
+  const J = Math.max(2, Math.round(Hd * 0.035)), pen = 0.012, E = new Float32Array(Hd), E2 = new Float32Array(Hd), back = new Int16Array(Wd * Hd);
+  for (let y = 0; y < Hd; y++) E[y] = -S[y * Wd];
+  for (let x = 1; x < Wd; x++) {
+    for (let y = 0; y < Hd; y++) {
+      let best = Infinity, by = y;
+      for (let d = -J; d <= J; d++) { const yy = y + d; if (yy < 0 || yy >= Hd) continue; const c = E[yy] + pen * Math.abs(d); if (c < best) { best = c; by = yy; } }
+      E2[y] = best - S[y * Wd + x]; back[x * Hd + y] = by;
+    }
+    E.set(E2);
+  }
+  let y = 0; for (let k = 1; k < Hd; k++) if (E[k] < E[y]) y = k;
+  const path = new Float32Array(Wd);
+  for (let x = Wd - 1; x >= 0; x--) { path[x] = y; if (x > 0) y = back[x * Hd + y]; }
+  // 6. trace again at the detail of the preview, in a band around the first path, allowing steep steps (the sides of trees)
+  const w2 = w, h2 = h, lum = work.lum, coarse = new Float32Array(w2);
+  for (let x = 0; x < w2; x++) { const xd = clamp((x + 0.5) / sd - 0.5, 0, Wd - 1), i0 = Math.floor(xd), i1 = Math.min(Wd - 1, i0 + 1), f = xd - i0; coarse[x] = ((path[i0] * (1 - f) + path[i1] * f) + 0.5) * sd; }
+  // star removal that keeps thin vertical shapes such as tree tips: within each column, the smallest value over 7 rows,
+  // then the largest of those over 7 rows (an "opening"), which removes anything shorter than 7 pixels, such as stars
+  const O = new Float32Array(w2 * h2), O2 = new Float32Array(w2 * h2), R = 3;
+  for (let x = 0; x < w2; x++) for (let y = 0; y < h2; y++) { let m = Infinity; for (let d = -R; d <= R; d++) { const v = lum[clamp(y + d, 0, h2 - 1) * w2 + x]; if (v < m) m = v; } O2[y * w2 + x] = m; }
+  for (let x = 0; x < w2; x++) for (let y = 0; y < h2; y++) { let m = -Infinity; for (let d = -R; d <= R; d++) { const v = O2[clamp(y + d, 0, h2 - 1) * w2 + x]; if (v > m) m = v; } O[y * w2 + x] = m; }
+  const B = Math.max(30, Math.round(0.09 * h2)), lo = new Int32Array(w2), hi = new Int32Array(w2);
+  for (let x = 0; x < w2; x++) {
+    let mn = Infinity, mx = -Infinity;
+    for (let d = -Math.round(sd * 6); d <= Math.round(sd * 6); d++) { const c = coarse[clamp(x + d, 0, w2 - 1)]; if (c < mn) mn = c; if (c > mx) mx = c; }
+    lo[x] = clamp(Math.floor(mn - B), 3, h2 - 4); hi[x] = clamp(Math.ceil(mx + B * 0.5), 3, h2 - 4);
+  }
+  const kf = 3, sc = (x, y) => { let a = 0, b = 0; for (let j = 1; j <= kf; j++) { a += O[(y - j) * w2 + x]; b += O[(y + j - 1) * w2 + x]; } return (a - b) / kf; };
+  // scale the edge strength by its typical size near the first path
+  const samp = []; for (let x = 0; x < w2; x += 7) { const y = clamp(Math.round(coarse[x]), 4, h2 - 4); samp.push(Math.abs(sc(x, y))); }
+  samp.sort((a, b) => a - b); const norm = samp[Math.floor(samp.length * 0.9)] || 0.05;
+  const Jf = Math.max(6, Math.round(h2 * 0.012)), penf = 0.025 / Jf;
+  let Ec = new Float32Array(h2).fill(Infinity), En = new Float32Array(h2);
+  const bk = new Int16Array(w2 * h2);
+  for (let y = lo[0]; y <= hi[0]; y++) { const d = sc(0, y) / norm; Ec[y] = -(Math.max(d, 0) + 0.55 * Math.max(-d, 0)); }
+  for (let x = 1; x < w2; x++) {
+    En.fill(Infinity);
+    for (let y = lo[x]; y <= hi[x]; y++) {
+      let best = Infinity, by = y;
+      for (let d = -Jf; d <= Jf; d++) { const yy = y + d; if (yy < 0 || yy >= h2) continue; const c = Ec[yy] + penf * Math.abs(d); if (c < best) { best = c; by = yy; } }
+      const dd = sc(x, y) / norm; En[y] = best - (Math.max(dd, 0) + 0.55 * Math.max(-dd, 0)); bk[x * h2 + y] = by;
+    }
+    [Ec, En] = [En, Ec];
+  }
+  let yb = lo[w2 - 1]; for (let y = lo[w2 - 1]; y <= hi[w2 - 1]; y++) if (Ec[y] < Ec[yb]) yb = y;
+  hy = new Float32Array(w2);
+  for (let x = w2 - 1; x >= 0; x--) { hy[x] = yb; if (x > 0) yb = bk[x * h2 + yb]; }
+  undo.length = 0; $('hzUndo').disabled = true;
+  $('hzOff').value = 0; $('hzOffV').textContent = '0';
+  $('hzNote').innerHTML = 'Found the horizon (the cyan line). Check it, especially around trees and buildings, and correct it with <b>Draw a correction</b> or <b>Straight line</b> if needed.';
+  horizonChanged();
+}
+function horizonChanged() {
+  if (!bg.edited) genPoints();
+  needProcess = true; kick(); updateSums();
+}
+$('hzFind').onclick = async () => { if (!work) return; busy('Finding the horizon…'); await tick(); pushUndo(); const u = undo.slice(); findHorizon(); undo.push(...u); $('hzUndo').disabled = !undo.length; busy(''); };
+$('hzUndo').onclick = () => { if (!undo.length) return; hy = undo.pop(); $('hzUndo').disabled = !undo.length; horizonChanged(); };
+$('hzAllSky').onclick = () => { if (!work) return; pushUndo(); hy.fill(work.h + 60); $('hzOff').value = 0; $('hzOffV').textContent = '0'; horizonChanged(); };
+$('hzOff').oninput = e => { $('hzOffV').textContent = e.target.value; horizonChanged(); };
+$('hzFeather').oninput = e => { $('hzFeatherV').textContent = e.target.value; needProcess = true; kick(); };
+$('hzShow').onchange = () => { needDraw = true; kick(); };
+function applyStroke(pts) {
+  if (pts.length < 2) return;
+  pts.sort((a, b) => a[0] - b[0]);
+  const x0 = Math.max(0, Math.ceil(pts[0][0])), x1 = Math.min(work.w - 1, Math.floor(pts[pts.length - 1][0]));
+  if (x1 < x0) return;
+  pushUndo();
+  let k = 0, off = offsetPx();
+  for (let x = x0; x <= x1; x++) {
+    while (k < pts.length - 2 && pts[k + 1][0] < x) k++;
+    const [ax, ay] = pts[k], [bx, by] = pts[k + 1], t = bx > ax ? clamp((x - ax) / (bx - ax), 0, 1) : 0;
+    hy[x] = ay + (by - ay) * t - off;
+  }
+  horizonChanged();
+}
+function applyLine(a, b) {
+  if (Math.abs(b[0] - a[0]) < 2) return;
+  pushUndo(); const off = offsetPx();
+  for (let x = 0; x < work.w; x++) hy[x] = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) - off;
+  horizonChanged();
+}
+
+// ---------------------------------------------------------------- sky background
+function clippedMedian(v) {
+  if (!v.length) return NaN;
+  v.sort((p, q) => p - q);
+  const med = v[v.length >> 1], dev = v.map(q => Math.abs(q - med)).sort((p, q) => p - q), mad = dev[dev.length >> 1] * 1.4826;
+  if (!mad) return med;
+  const k = v.filter(q => Math.abs(q - med) < 2.5 * mad); return k.length ? k[k.length >> 1] : med;
+}
+function localMinHy(x, r) { let m = Infinity; for (let xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(work.w - 1, Math.ceil(x + r)); xx++) m = Math.min(m, effHy(xx)); return m; }
+// a coarse map of the sky's brightness with stars suppressed, used to place sample points on dark sky
+function skyMap() {
+  if (work.map) return work.map;
+  const f = Math.max(4, Math.round(Math.min(work.w, work.h) / 120)), mw = Math.ceil(work.w / f), mh = Math.ceil(work.h / f), w = work.w, lum = work.lum;
+  const A = new Float32Array(mw * mh);
+  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
+    const v = []; for (let y = j * f; y < Math.min(work.h, (j + 1) * f); y += 2) for (let x = i * f; x < Math.min(w, (i + 1) * f); x += 2) v.push(lum[y * w + x]);
+    v.sort((a, b) => a - b); A[j * mw + i] = v[v.length >> 1];       // the median of each block ignores stars
+  }
+  const B = new Float32Array(mw * mh);   // smooth over 3 x 3 blocks
+  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { let t = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const jj = j + dj, ii = i + di; if (jj >= 0 && jj < mh && ii >= 0 && ii < mw) { t += A[jj * mw + ii]; n++; } } B[j * mw + i] = t / n; }
+  return (work.map = { f, mw, mh, B, at: (x, y) => B[clamp(Math.floor(y / f), 0, mh - 1) * mw + clamp(Math.floor(x / f), 0, mw - 1)] });
+}
+function genPoints() {
+  if (!work) return;
+  const [nx, ny] = $('bgGrid').value.split('x').map(Number), w = work.w, h = work.h, map = skyMap();
+  bg.box = Math.max(9, Math.round(Math.min(w, h) / 45) | 1);
+  const margin = bg.box * 0.8 + feather() + 2, pts = [];
+  // one point in each cell of the grid, at the darkest sky in the cell, so points stay off the Milky Way and bright clouds
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    let best = null;
+    for (let b = 0; b < 7; b++) for (let a = 0; a < 7; a++) {
+      const x = (i + 0.12 + 0.76 * a / 6) / nx * w, y = (j + 0.12 + 0.76 * b / 6) / ny * h;
+      if (y >= localMinHy(x, bg.box) - margin) continue;
+      const v = map.at(x, y) + 0.002 * Math.hypot(a - 3, b - 3);      // a slight preference for the middle of the cell
+      if (!best || v < best.v) best = { x, y, v };
+    }
+    if (best) pts.push({ x: best.x, y: best.y, on: true, user: false });
+  }
+  if ($('bgHz').checked) for (let i = 0; i < nx * 2; i++) {
+    const x = (i + 0.5) / (nx * 2) * w, y = localMinHy(x, bg.box * 1.5) - margin - bg.box * 0.3;
+    if (y > bg.box && y < h && !pts.some(P => Math.hypot(P.x - x, P.y - y) < bg.box * 2)) pts.push({ x, y, on: true, user: false, hz: true });
+  }
+  bg.points = pts; needDraw = true; kick();
+}
+const usable = P => P.on && P.y < localMinHy(P.x, bg.box / 2) - feather() - bg.box * 0.4 && P.y > 0;
+function sampleSky(P) {
+  const half = bg.box / 2, w = work.w, h = work.h, d = work.data, out = [[], [], []];
+  const x0 = Math.max(0, Math.round(P.x - half)), x1 = Math.min(w - 1, Math.round(P.x + half)), y0 = Math.max(0, Math.round(P.y - half)), y1 = Math.min(h - 1, Math.round(P.y + half));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (y > effHy(x) - feather()) continue; const i = (y * w + x) * 4; out[0].push(d[i] / 255); out[1].push(d[i + 1] / 255); out[2].push(d[i + 2] / 255); }
+  return out.map(clippedMedian);
+}
+function terms(order) { const t = []; for (let n = 0; n <= order; n++) for (let i = n; i >= 0; i--) t.push([i, n - i]); return t; }
+function fitSurface(us, vs, vals, order) {
+  const T = terms(order), m = T.length, N = Array.from({ length: m }, () => new Float64Array(m + 1));
+  us.forEach((u, k) => { const v = vs[k], row = T.map(([i, j]) => u ** i * v ** j); for (let a = 0; a < m; a++) { for (let b = 0; b < m; b++) N[a][b] += row[a] * row[b]; N[a][m] += row[a] * vals[k]; } });
+  for (let c = 0; c < m; c++) {
+    let piv = c; for (let r = c + 1; r < m; r++) if (Math.abs(N[r][c]) > Math.abs(N[piv][c])) piv = r;
+    [N[c], N[piv]] = [N[piv], N[c]]; if (Math.abs(N[c][c]) < 1e-12) continue;
+    for (let r = 0; r < m; r++) if (r !== c) { const f = N[r][c] / N[c][c]; for (let k = c; k <= m; k++) N[r][k] -= f * N[c][k]; }
+  }
+  return { T, coef: N.map((r, i) => Math.abs(r[i]) < 1e-12 ? 0 : r[m] / r[i]) };
+}
+const surfAt = (S, u, v) => { let z = 0; for (let k = 0; k < S.T.length; k++) z += S.coef[k] * u ** S.T[k][0] * v ** S.T[k][1]; return z; };
+async function runBackground() {
+  if (!work) return;
+  busy('Sampling the sky…'); await tick();
+  try {
+    const pts = bg.points.filter(usable);
+    if (pts.length < 4) throw new Error('Too few sample points in the sky. Add points above the horizon, or use more sample points.');
+    const vals = pts.map(sampleSky), good = pts.map((P, k) => vals[k].every(v => v === v));
+    let P2 = pts.filter((_, k) => good[k]), V2 = vals.filter((_, k) => good[k]);
+    for (const P of bg.points) P.auto = false;
+    let order = +$('bgOrder').value; while (order > 1 && terms(order).length > P2.length - 2) order--;
+    // leave out points much brighter than the surface through the others (the Milky Way, a bright star, a lit cloud), and refit
+    const lumOf = v => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    const minKeep = Math.max(terms(order).length + 3, Math.ceil(P2.length * 0.55)), refOrder = Math.min(order, 2);
+    for (let it = 0; it < 12; it++) {
+      const us = P2.map(P => (P.x / work.w) * 2 - 1), vs = P2.map(P => (P.y / work.h) * 2 - 1), L = V2.map(lumOf);
+      const S = fitSurface(us, vs, L, refOrder), res = L.map((v, k) => v - surfAt(S, us[k], vs[k]));
+      const med = res.slice().sort((a, b) => a - b)[res.length >> 1], mad = res.map(r => Math.abs(r - med)).sort((a, b) => a - b)[res.length >> 1] * 1.4826 || 1e-4;
+      let worst = -1, wv = 2.5 * mad + med;
+      res.forEach((r, k) => { if (r > wv && !P2[k].hz && !P2[k].user) { wv = r; worst = k; } });
+      if (worst < 0 || P2.length <= minKeep) break;
+      P2[worst].auto = true; P2 = P2.filter((_, k) => k !== worst); V2 = V2.filter((_, k) => k !== worst);
+    }
+    const us = P2.map(P => (P.x / work.w) * 2 - 1), vs = P2.map(P => (P.y / work.h) * 2 - 1);
+    const fits = [0, 1, 2].map(c => fitSurface(us, vs, V2.map(v => v[c]), order));
+    const nAuto = bg.points.filter(P => P.auto).length, mg = 0.04;
+    bg.model = { fits, order, n: P2.length, nAuto, uLo: Math.min(...us) - mg, uHi: Math.max(...us) + mg, vLo: Math.min(...vs) - mg, vHi: Math.max(...vs) + mg };
+    // the sky level after removal: a little darker than the darkest part of the fitted sky
+    const lumAt = (u, v) => 0.2126 * surfAt(fits[0], u, v) + 0.7152 * surfAt(fits[1], u, v) + 0.0722 * surfAt(fits[2], u, v);
+    const lv = us.map((u, k) => lumAt(u, vs[k])).sort((a, b) => a - b);
+    bg.model.lumMin = lv[0]; bg.model.lumMed = lv[lv.length >> 1];
+    if (!bg.levelTouched) { const L = clamp(Math.round(lv[Math.floor(lv.length * 0.1)] * 0.7 * 200) / 2, 0, 40); $('bgLevel').value = L; $('bgLevelV').textContent = L + '%'; }
+    for (const P of bg.points) P.val = null;
+    pts.forEach((P, k) => { P.val = good[k] ? Math.round((0.2126 * vals[k][0] + 0.7152 * vals[k][1] + 0.0722 * vals[k][2]) * 255) : null; });
+    $('bgReset').disabled = false;
+    $('bgNote').innerHTML = `Removed a smooth ${['', 'plane', 'gentle curve', 'curved surface'][order]} fitted through ${P2.length} sample points. ` +
+      (nAuto ? `${nAuto} point${nAuto > 1 ? 's were' : ' was'} left out automatically for being much brighter than the sky around ${nAuto > 1 ? 'them' : 'it'} (often the Milky Way); they show in purple under <b>Show and edit the sample points</b>. ` : '') +
+      `Use <b>Sky background</b> at the top of the screen to see what was removed, and Strength or Sky level to fine-tune.`;
+    // open the sky adjustments next, and give them a sensible start
+    $('secSky').classList.remove('closed'); autoAdjust('sky');
+    needProcess = true; kick(); updateSums();
+  } catch (e) { console.error(e); toast(e.message || String(e)); }
+  busy('');
+}
+$('bgRun').onclick = runBackground;
+$('bgReset').onclick = () => { bg.model = null; $('bgReset').disabled = true; $('bgNote').textContent = 'Back to the original sky.'; for (const P of bg.points) { P.val = null; P.auto = false; } needProcess = true; kick(); updateSums(); };
+$('bgGrid').onchange = () => { bg.edited = false; genPoints(); };
+$('bgHz').onchange = () => { bg.edited = false; genPoints(); };
+$('bgEdit').onclick = () => setMode(mode === 'points' ? 'pan' : 'points');
+$('bgStrength').oninput = e => { $('bgStrengthV').textContent = e.target.value + '%'; needProcess = true; kick(); };
+$('bgLevel').oninput = e => { bg.levelTouched = true; $('bgLevelV').textContent = e.target.value + '%'; needProcess = true; kick(); };
+$('bgNeutral').onchange = () => { needProcess = true; kick(); };
+function editPoint(fx, fy) {
+  let best = -1, bd = 14;
+  bg.points.forEach((P, i) => { const [x, y] = toScreen(P.x, P.y), [sx, sy] = toScreen(fx, fy), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) { const P = bg.points[best]; P.auto = false; if (P.user) bg.points.splice(best, 1); else P.on = !P.on; }
+  else if (fx >= 0 && fy >= 0 && fx < work.w && fy < effHy(fx) - feather()) bg.points.push({ x: fx, y: fy, on: true, user: true });
+  else toast('New sample points go in the sky, above the horizon line.');
+  bg.edited = true; needDraw = true; kick();
+}
+
+// ---------------------------------------------------------------- tone adjustments
+// Brightness uses the midtone transfer function of astronomy software: m = 0.5 leaves the image unchanged
+const midtone = B => 1 / (1 + Math.pow(2, B / 20));
+function mtf(x, m) { if (x <= 0) return 0; if (x >= 1) return 1; return ((m - 1) * x) / ((2 * m - 1) * x - m); }
+function makeLUT(a) {
+  const lut = new Float32Array(4096), b = a.black / 100, wpt = Math.max(b + 0.01, a.white / 100), m = midtone(a.bright), k = Math.pow(2, a.contrast / 70);
+  for (let i = 0; i < 4096; i++) {
+    let v = clamp((i / 4095 - b) / (wpt - b), 0, 1);
+    v = mtf(v, m);
+    if (k !== 1) v = v < 0.5 ? 0.5 * Math.pow(2 * v, k) : 1 - 0.5 * Math.pow(2 - 2 * v, k);
+    lut[i] = v;
+  }
+  return lut;
+}
+const SL = ['black', 'bright', 'contrast', 'sat', 'white'];
+function fmtSl(k, v) { return k === 'bright' || k === 'contrast' ? (v > 0 ? '+' : '') + v : k === 'sat' ? v + '%' : (+v).toFixed(1) + '%'; }
+function syncSliders() { for (const r of ['sky', 'fg']) for (const k of SL) { const el = $(`${r}_${k}`); el.value = adj[r][k]; el.nextElementSibling.textContent = fmtSl(k, adj[r][k]); } updateSums(); }
+for (const r of ['sky', 'fg']) for (const k of SL) $(`${r}_${k}`).oninput = e => { adj[r][k] = +e.target.value; e.target.nextElementSibling.textContent = fmtSl(k, adj[r][k]); needProcess = true; kick(); updateSums(); };
+$('skyReset').onclick = () => { adj.sky = { ...ADJ0 }; syncSliders(); needProcess = true; kick(); };
+$('fgReset').onclick = () => { adj.fg = { ...ADJ0 }; syncSliders(); needProcess = true; kick(); };
+$('skyAuto').onclick = () => autoAdjust('sky');
+$('fgAuto').onclick = () => autoAdjust('fg');
+// Auto: black point just below the typical level, white point at the brightest few, brightness to bring the typical level to a pleasing value
+function autoAdjust(region) {
+  if (!work) return;
+  const C = makeContext(work.w, work.h), d = work.data, w = work.w, h = work.h, vals = [];
+  const step = Math.max(1, Math.floor(Math.sqrt(w * h / 4e5)));
+  for (let y = 0; y < h; y += step) {
+    const rowC = rowPoly(C, y);
+    for (let x = 0; x < w; x += step) {
+      const m = skyWeight(C, x, y); if (region === 'sky' ? m < 0.95 : m > 0.05) continue;
+      const i = (y * w + x) * 4; let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+      if (region === 'sky' && C.fits) { const u = C.u[x]; r -= C.k * (evalRow(rowC[0], u) - C.ped[0]); g -= C.k * (evalRow(rowC[1], u) - C.ped[1]); b -= C.k * (evalRow(rowC[2], u) - C.ped[2]); }
+      vals.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    }
+  }
+  if (vals.length < 50) { toast(region === 'sky' ? 'There is too little sky to measure.' : 'There is too little foreground to measure.'); return; }
+  vals.sort((a, b) => a - b);
+  const P = q => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))];
+  const med = P(0.5), sig = Math.max(1e-3, med - P(0.16));
+  let black, white, target;
+  // never stretch a narrow range of values to full black-to-white: that turns noise into speckle
+  if (region === 'sky') { black = Math.max(0, med - 2.8 * sig); white = Math.min(1, Math.max(P(0.9995), black + 0.3)); target = 0.13; }
+  else { black = Math.max(0, P(0.002) - 0.01); white = Math.min(1, Math.max(P(0.999), black + 0.35)); target = 0.11; }
+  const xm = clamp((med - black) / (white - black), 1e-4, 0.999);
+  const m = clamp(xm * (1 - target) / (xm - 2 * target * xm + target), 0.001, 0.999);
+  const B = clamp(Math.round(20 * Math.log2(1 / m - 1)), -100, 100);
+  adj[region] = { black: Math.round(black * 200) / 2, bright: B, contrast: region === 'sky' ? 10 : 0, sat: region === 'sky' ? 115 : 100, white: Math.round(Math.min(100, white * 100) * 2) / 2 };
+  if (adj[region].white - adj[region].black < 2) adj[region].white = Math.min(100, adj[region].black + 2);
+  syncSliders(); needProcess = true; kick();
+}
+
+// ---------------------------------------------------------------- processing (the same code serves the preview and the full-size save)
+// C holds everything needed at a given resolution: the horizon for each column, the edge softness, the background surface and the tone curves
+function makeContext(Wr, Hr) {
+  const sx = Wr / work.w, sy = Hr / work.h, hz = new Float32Array(Wr), off = offsetPx();
+  for (let X = 0; X < Wr; X++) {
+    const xw = clamp((X + 0.5) / sx - 0.5, 0, work.w - 1), i0 = Math.floor(xw), i1 = Math.min(work.w - 1, i0 + 1), f = xw - i0;
+    hz[X] = ((hy[i0] * (1 - f) + hy[i1] * f) + off) * sy;
+  }
+  // positions across the photo from -1 to 1; the background is held level beyond the outermost sample points
+  const M = bg.model, u = new Float32Array(Wr); for (let X = 0; X < Wr; X++) { const q = (X + 0.5) / Wr * 2 - 1; u[X] = M ? clamp(q, M.uLo, M.uHi) : q; }
+  const C = { W: Wr, H: Hr, hz, fe: Math.max(0.5, feather() * sy), u, lutS: makeLUT(adj.sky), lutF: makeLUT(adj.fg), satS: adj.sky.sat / 100, satF: adj.fg.sat / 100 };
+  if (bg.model) {
+    C.fits = bg.model.fits; C.k = +$('bgStrength').value / 100;
+    const lev = +$('bgLevel').value / 100;
+    if ($('bgNeutral').checked) C.ped = [lev, lev, lev];
+    else {   // keep the sky's own color balance at the chosen level
+      const m = [0, 1, 2].map(c => { let t = 0; for (const P of bg.points.filter(usable)) t += surfAt(C.fits[c], P.x / work.w * 2 - 1, P.y / work.h * 2 - 1); return t; });
+      const L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2] || 1; C.ped = m.map(v => lev * v / L);
+    }
+  }
+  return C;
+}
+function skyWeight(C, X, Y) {     // 1 in the sky, 0 in the foreground, smooth across the edge
+  const t = clamp((C.hz[X] - (Y + 0.5)) / C.fe + 0.5, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+// the background surface along one row, as a polynomial in u for each color
+function rowPoly(C, Y) {
+  if (!C.fits) return null;
+  const v = clamp((Y + 0.5) / C.H * 2 - 1, bg.model.vLo, bg.model.vHi);
+  return C.fits.map(S => { const a = [0, 0, 0, 0]; for (let k = 0; k < S.T.length; k++) a[S.T[k][0]] += S.coef[k] * v ** S.T[k][1]; return a; });
+}
+const evalRow = (a, u) => ((a[3] * u + a[2]) * u + a[1]) * u + a[0];
+function processRows(C, inp, out, Y0, nRows, hist) {
+  const Wr = C.W, lutS = C.lutS, lutF = C.lutF, satS = C.satS, satF = C.satF;
+  for (let r = 0; r < nRows; r++) {
+    const Y = Y0 + r, rp = rowPoly(C, Y);
+    for (let X = 0; X < Wr; X++) {
+      const i = (r * Wr + X) * 4;
+      const R = inp[i] / 255, G = inp[i + 1] / 255, B = inp[i + 2] / 255;
+      const m = skyWeight(C, X, Y);
+      let oR = 0, oG = 0, oB = 0;
+      if (m > 0) {
+        let r1 = R, g1 = G, b1 = B;
+        if (rp) { const u = C.u[X]; r1 -= C.k * (evalRow(rp[0], u) - C.ped[0]); g1 -= C.k * (evalRow(rp[1], u) - C.ped[1]); b1 -= C.k * (evalRow(rp[2], u) - C.ped[2]); }
+        r1 = lutS[clamp(r1 * 4095 | 0, 0, 4095)]; g1 = lutS[clamp(g1 * 4095 | 0, 0, 4095)]; b1 = lutS[clamp(b1 * 4095 | 0, 0, 4095)];
+        if (satS !== 1) { const L = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1; r1 = L + (r1 - L) * satS; g1 = L + (g1 - L) * satS; b1 = L + (b1 - L) * satS; }
+        oR = m * r1; oG = m * g1; oB = m * b1;
+      }
+      if (m < 1) {
+        let r2 = lutF[R * 4095 | 0], g2 = lutF[G * 4095 | 0], b2 = lutF[B * 4095 | 0];
+        if (satF !== 1) { const L = 0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2; r2 = L + (r2 - L) * satF; g2 = L + (g2 - L) * satF; b2 = L + (b2 - L) * satF; }
+        const q = 1 - m; oR += q * r2; oG += q * g2; oB += q * b2;
+      }
+      out[i] = oR * 255 + 0.5; out[i + 1] = oG * 255 + 0.5; out[i + 2] = oB * 255 + 0.5; out[i + 3] = 255;
+      if (hist) { const L = clamp((0.2126 * oR + 0.7152 * oG + 0.0722 * oB) * 255 | 0, 0, 255); if (m > 0.5) hist.sky[L]++; else hist.fg[L]++; }
+    }
+  }
+}
+let hists = null;
+function process() {
+  if (!work || !hy) return;
+  const C = makeContext(work.w, work.h);
+  hists = { sky: new Float64Array(256), fg: new Float64Array(256) };
+  processRows(C, work.data, outImg.data, 0, work.h, hists);
+  outCv.getContext('2d').putImageData(outImg, 0, 0);
+  needDraw = true; drawHists();
+}
+function drawHists() {
+  for (const [id, key, col] of [['histSky', 'sky', '143,184,255'], ['histFg', 'fg', '232,179,122']]) {
+    const c = $(id), r = c.getBoundingClientRect(); if (!r.width) continue;
+    const k = Math.min(devicePixelRatio || 1, 2); c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+    const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, r.width, r.height);
+    if (!hists) continue;
+    const hgm = hists[key], mx = Math.log10(1 + Math.max(...hgm)) || 1, w = r.width, h = r.height;
+    g.beginPath(); g.moveTo(0, h);
+    for (let i = 0; i < 256; i++) { const y = h - 3 - (h - 6) * Math.log10(1 + hgm[i]) / mx; g.lineTo(i / 256 * w, y); g.lineTo((i + 1) / 256 * w, y); }
+    g.lineTo(w, h); g.closePath(); g.fillStyle = `rgba(${col},.55)`; g.fill();
+    const tot = hgm.reduce((a, b) => a + b, 0) || 1, lo = hgm[0] / tot, hi = hgm[255] / tot;
+    g.font = '10px Inter,sans-serif'; g.fillStyle = 'rgba(255,150,130,.95)';
+    if (lo > 0.02) g.fillText(`${(lo * 100).toFixed(0)}% black`, 4, 11);
+    if (hi > 0.005) { const t = `${(hi * 100).toFixed(1)}% white`; g.fillText(t, w - g.measureText(t).width - 4, 11); }
+  }
+}
+
+// ---------------------------------------------------------------- the other views
+function renderAux(kind) {
+  const w = work.w, h = work.h; auxCv.width = w; auxCv.height = h;
+  const ac = auxCv.getContext('2d'), im = ac.createImageData(w, h), o = im.data, d = work.data, C = makeContext(w, h);
+  if (kind === 'mask') {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, m = skyWeight(C, x, y), L = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2], base = 40 + L * 0.6;
+      o[i] = base * (1 - m) * 1.35 + base * m * 0.55; o[i + 1] = base * (1 - m) * 0.95 + base * m * 0.85; o[i + 2] = base * (1 - m) * 0.55 + base * m * 1.6; o[i + 3] = 255;
+    }
+  } else {
+    if (!C.fits) { ac.fillStyle = '#0d1018'; ac.fillRect(0, 0, w, h); return 'none'; }
+    let lo = Infinity, hi = -Infinity; const vals = new Float32Array(w * h * 3);
+    for (let y = 0; y < h; y++) { const rp = rowPoly(C, y); for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { const v = evalRow(rp[c], C.u[x]); vals[(y * w + x) * 3 + c] = v; if (skyWeight(C, x, y) > 0.5) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
+    const sc = 255 / Math.max(1e-3, hi - lo);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, m = skyWeight(C, x, y), j = (y * w + x) * 3;
+      for (let c = 0; c < 3; c++) o[i + c] = m * clamp((vals[j + c] - lo) * sc, 0, 255) + (1 - m) * 14;
+      o[i + 3] = 255;
+    }
+  }
+  ac.putImageData(im, 0, 0); return 'ok';
+}
+function setShow(v) {
+  show = v; for (const b of $('show').children) b.classList.toggle('on', b.dataset.v === v);
+  if (work && (v === 'mask' || v === 'model')) { if (renderAux(v) === 'none') toast('Remove the sky background first (step 3) to see the fitted background.'); }
+  needDraw = true; kick();
+}
+$('show').onclick = e => { const b = e.target.closest('button'); if (b) setShow(b.dataset.v); };
+
+// ---------------------------------------------------------------- drawing the screen
+let queued = false;
+function kick() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
+function frame() {
+  queued = false;
+  if (needProcess) { needProcess = false; process(); if (show === 'mask' || show === 'model') renderAux(show); }
+  if (needDraw) { needDraw = false; draw(); }
+  $('zv').textContent = work ? Math.round(view.zoom * work.s * 100) + '%' : '–';
+}
+const toScreen = (fx, fy) => [(fx - view.ox) * view.zoom, (fy - view.oy) * view.zoom];
+const toImage = (sx, sy) => [view.ox + sx / view.zoom, view.oy + sy / view.zoom];
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#05070b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!work) return;
+  const z = view.zoom * dpr;
+  ctx.setTransform(z, 0, 0, z, -view.ox * z, -view.oy * z);
+  ctx.imageSmoothingEnabled = view.zoom < 2; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(show === 'orig' ? workCv : show === 'result' ? outCv : auxCv, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the horizon line
+  if ($('hzShow').checked && hy) {
+    const x0 = Math.max(0, Math.floor(view.ox)), x1 = Math.min(work.w - 1, Math.ceil(view.ox + W / view.zoom)), st = Math.max(1, Math.floor(1 / view.zoom));
+    ctx.beginPath(); let first = true;
+    for (let x = x0; x <= x1; x += st) { const [sx, sy] = toScreen(x + 0.5, effHy(x)); if (first) { ctx.moveTo(sx, sy); first = false; } else ctx.lineTo(sx, sy); }
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#5fe3ff'; ctx.stroke();
+  }
+  // a correction being drawn, and the first point of a straight line
+  if (stroke && stroke.length > 1) {
+    ctx.beginPath(); stroke.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffd37c'; ctx.stroke();
+  }
+  if (mode === 'line' && lineA) {
+    const [ax, ay] = toScreen(lineA[0], lineA[1]); ctx.strokeStyle = '#ffd37c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ax, ay, 6, 0, 2 * Math.PI); ctx.stroke();
+    if (cursor) { ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cursor[0], cursor[1]); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // background sample points
+  if (mode === 'points') {
+    const half = bg.box / 2 * view.zoom;
+    for (const P of bg.points) {
+      const [x, y] = toScreen(P.x, P.y), ok = usable(P);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = !P.on ? 'rgba(255,120,110,.95)' : !ok ? 'rgba(160,170,190,.7)' : P.auto ? 'rgba(200,150,255,.95)' : 'rgba(255,211,124,.95)';
+      if (half > 4) ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, 2 * Math.PI); ctx.stroke();
+      if (!P.on) { ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke(); }
+      const t = !P.on ? 'left out' : !ok ? 'below the line' : P.auto ? 'too bright, not used' : P.val != null ? String(P.val) : '';
+      if (t) { ctx.font = '600 11px Inter,sans-serif'; const tw = ctx.measureText(t).width + 8; ctx.fillStyle = 'rgba(6,12,18,.8)'; ctx.fillRect(x + 8, y - 22, tw, 16); ctx.fillStyle = P.on && ok ? '#ffe6b0' : '#ffb3aa'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 12, y - 13.5); }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- zoom, pan and the tools
+function panelRight() { const p = $('panel'); return p.classList.contains('hidden') || innerWidth < 720 ? 0 : p.getBoundingClientRect().right; }
+function fitView() {
+  if (!work) return;
+  const left = panelRight() + 10, aw = W - left - 20, ah = H - 120;
+  view.zoom = Math.min(aw / work.w, ah / work.h);
+  view.ox = work.w / 2 - (left + aw / 2) / view.zoom; view.oy = work.h / 2 - (60 + ah / 2) / view.zoom;
+  needDraw = true; kick();
+}
+function zoomAt(sx, sy, f) {
+  if (!work) return;
+  const [fx, fy] = toImage(sx, sy);
+  view.zoom = clamp(view.zoom * f, 0.02, 40); view.ox = fx - sx / view.zoom; view.oy = fy - sy / view.zoom;
+  needDraw = true; kick();
+}
+$('zIn').onclick = () => zoomAt(W / 2 + panelRight() / 2, H / 2, 1.6);
+$('zOut').onclick = () => zoomAt(W / 2 + panelRight() / 2, H / 2, 1 / 1.6);
+$('zFit').onclick = fitView;
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+const MODE_NOTES = {
+  pan: 'Drag to move the photo. Scroll or pinch to zoom.',
+  draw: 'Drag along the true horizon over the part that is wrong, from left to right or right to left. That stretch of the line is replaced by what you draw. Zoom in for precise work.',
+  line: 'Click once at one end of the horizon and once at the other. Good for a sea or a flat plain. Esc cancels.',
+  points: ''
+};
+function setMode(m) {
+  mode = m; stroke = null; lineA = null;
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === m);
+  cv.className = m === 'pan' ? '' : m;
+  $('modeNote').textContent = MODE_NOTES[m === 'points' ? 'pan' : m];
+  $('bgEdit').classList.toggle('on', m === 'points'); $('bgEdit').textContent = m === 'points' ? 'Done editing the sample points' : 'Show and edit the sample points';
+  $('bgEditNote').style.display = m === 'points' ? '' : 'none';
+  needDraw = true; kick();
+}
+$('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
+const ptrs = new Map(); let drag = null, pinch = null;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) {
+    drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy, moved: false };
+    if (mode === 'draw' && work) { stroke = [toImage(e.clientX, e.clientY)]; drag.drawing = true; }
+  }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: view.zoom }; drag = null; stroke = null; }
+});
+cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  cursor = [e.clientX, e.clientY];
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, pinch.z * d / pinch.d / view.zoom); return; }
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; if (!drag.drawing) cv.classList.add('dragging'); }
+    if (drag.drawing) { stroke.push(toImage(e.clientX, e.clientY)); needDraw = true; kick(); }
+    else if (drag.moved && work) { view.ox = drag.ox - dx / view.zoom; view.oy = drag.oy - dy / view.zoom; needDraw = true; kick(); }
+  }
+  if (mode === 'line' && lineA) { needDraw = true; kick(); }
+  readout(e.clientX, e.clientY);
+});
+const endPtr = e => {
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+  if (drag && e.type === 'pointerup' && work) {
+    if (drag.drawing) { if (drag.moved && stroke) applyStroke(stroke); stroke = null; needDraw = true; kick(); }
+    else if (!drag.moved) {
+      const [fx, fy] = toImage(e.clientX, e.clientY);
+      if (mode === 'line') { if (!lineA) lineA = [fx, fy]; else { applyLine(lineA, [fx, fy]); lineA = null; } needDraw = true; kick(); }
+      else if (mode === 'points') editPoint(fx, fy);
+    }
+  }
+  if (ptrs.size === 0) { drag = null; cv.classList.remove('dragging'); }
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('pointerleave', () => { cursor = null; if (lineA) { needDraw = true; kick(); } });
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Escape') { lineA = null; stroke = null; needDraw = true; kick(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); $('hzUndo').click(); }
+  else if (e.key === '+' || e.key === '=') $('zIn').click();
+  else if (e.key === '-' || e.key === '_') $('zOut').click();
+  else if (e.key === '0') fitView();
+});
+function readout(sx, sy) {
+  if (!work || !hy) return;
+  const [fx, fy] = toImage(sx, sy);
+  if (fx < 0 || fy < 0 || fx >= work.w || fy >= work.h) { $('readout').textContent = 'Outside the photo'; return; }
+  const x = Math.floor(fx), y = Math.floor(fy), i = (y * work.w + x) * 4, d = work.data, o = outImg.data;
+  const m = clamp((effHy(x) - (y + 0.5)) / Math.max(0.5, feather()) + 0.5, 0, 1);
+  const where = m > 0.99 ? 'sky' : m < 0.01 ? 'foreground' : 'edge';
+  $('readout').innerHTML = `x <b>${Math.floor(fx * work.s)}</b> y <b>${Math.floor(fy * work.s)}</b> &nbsp;·&nbsp; <b>${where}</b> &nbsp;·&nbsp; original <b>${d[i]}, ${d[i + 1]}, ${d[i + 2]}</b> &nbsp;·&nbsp; result <b>${o[i]}, ${o[i + 1]}, ${o[i + 2]}</b>`;
+}
+
+// ---------------------------------------------------------------- saving at full resolution
+async function saveFull() {
+  if (!work) return;
+  const Wf = src.W, Hf = src.H;
+  busy('Processing the full-size photo…'); await tick();
+  try {
+    const outC = document.createElement('canvas'); outC.width = Wf; outC.height = Hf;
+    const oc = outC.getContext('2d'); if (!oc) throw new Error('This photo is too large for the browser to save. Try a smaller copy.');
+    const band = Math.max(1, Math.min(Hf, Math.floor(4e6 / Wf))), bc = document.createElement('canvas'); bc.width = Wf; bc.height = band;
+    const bx = bc.getContext('2d', { willReadFrequently: true });
+    const C = makeContext(Wf, Hf);
+    for (let y0 = 0; y0 < Hf; y0 += band) {
+      const n = Math.min(band, Hf - y0);
+      bx.clearRect(0, 0, Wf, band); bx.drawImage(src.bitmap, 0, y0, Wf, n, 0, 0, Wf, n);
+      const inp = bx.getImageData(0, 0, Wf, n), outp = oc.createImageData(Wf, n);
+      processRows(C, inp.data, outp.data, y0, n, null);
+      oc.putImageData(outp, 0, y0);
+      busy(`Processing the full-size photo… ${Math.round((y0 + n) / Hf * 100)}%`); await new Promise(r => setTimeout(r, 0));
+    }
+    busy('Compressing…'); await tick();
+    const fmt = $('saveFmt').value, blob = await new Promise(r => outC.toBlob(r, fmt === 'png' ? 'image/png' : 'image/jpeg', 0.94));
+    if (!blob) throw new Error('The browser could not save an image this large. Try JPG.');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = src.name.replace(/\.[^.]+$/, '') + '_processed.' + fmt; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    outC.width = outC.height = 0;
+  } catch (e) { console.error(e); toast(e.message || String(e)); }
+  busy('');
+}
+$('saveBtn').onclick = saveFull;
+
+// ---------------------------------------------------------------- panel sections and summaries
+function updateSums() {
+  const put = (id, t) => { const el = document.querySelector(`#${id} > h2 .sum`); if (el) el.textContent = t || ''; };
+  put('secHz', hy ? (hy.every(v => v > (work ? work.h : 0)) ? 'all sky' : 'set') : '');
+  put('secBg', bg.model ? 'removed' : '');
+  const s = a => (a.black || a.bright || a.contrast || a.sat !== 100 || a.white !== 100) ? 'adjusted' : '';
+  put('secSky', s(adj.sky)); put('secFg', s(adj.fg));
+}
+document.querySelectorAll('#panel .sec').forEach(sec => {
+  const h = sec.querySelector(':scope > h2'); h.insertAdjacentHTML('beforeend', '<span class="sum"></span>'); h.title = 'Show or hide this section';
+  h.onclick = () => { sec.classList.toggle('closed'); drawHists(); };
+});
+$('hide').onclick = () => { $('panel').classList.add('hidden'); $('toggle').style.display = 'block'; };
+$('toggle').onclick = () => { $('panel').classList.remove('hidden'); $('toggle').style.display = 'none'; };
+
+// ---------------------------------------------------------------- opening files
+$('open').onclick = $('wOpen').onclick = () => $('file').click();
+$('file').onchange = e => { const f = e.target.files[0]; if (f) openBlob(f, f.name); e.target.value = ''; };
+async function loadSample() {
+  busy('Downloading the practice image…');
+  try { const r = await fetch('data/practice_nightscape.jpg'); if (!r.ok) throw new Error('The practice image could not be downloaded.'); await openBlob(await r.blob(), 'practice_nightscape.jpg'); }
+  catch (e) { busy(''); toast(e.message); }
+}
+$('sample').onclick = $('wSample').onclick = loadSample;
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dropping'); });
+addEventListener('dragleave', e => { if (e.relatedTarget === null) document.body.classList.remove('dropping'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) openBlob(f, f.name); });
+
+resize(); syncSliders();
+if (innerWidth < 720) $('hide').click();
+if (new URLSearchParams(location.search).get('sample')) loadSample();
+window.__astro = { state: () => ({ work: work && { w: work.w, h: work.h, s: work.s }, hy, bg, adj, mode }), effHy: x => effHy(x), openBlob, setMode, toScreen, toImage, setShow };
+})();
+</script>
+</body>
+</html>

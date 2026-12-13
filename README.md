@@ -288,6 +288,37 @@ nothing is uploaded.
   distributed with the astropy tutorials, which has a WCS. The NGC 253 file here is a reduced copy (2576 x 1722 of
   the 6248 x 4176 frame), so its scale is 3.483"/px.
 
+## Astrophoto Studio (the `astrophoto/` folder)
+
+Processing for photographs of the night sky over a landscape, at `https://bpenprase.github.io/moonglobe/astrophoto/`.
+Everything runs in the browser; the preview works on a copy up to 2400 pixels on its longest side, and saving applies
+every step to the full-size photo in strips.
+
+1. **Image**: open a JPG, PNG or WebP (or drop it on the page). A computer-generated practice image is included
+   (`astrophoto/data/practice_nightscape.jpg`, made by `astrophoto/tools/make_nightscape.py`: a ridge and trees, an orange
+   light-pollution dome, vignetting, stars and a Milky Way band).
+2. **Horizon**: found automatically in two passes. A small copy, with stars removed by a 5 x 5 median, is scored for a
+   change from sky to darker or more textured ground just above and below each row, and a dynamic-programming path is
+   traced across the columns. A second path is traced at preview detail in a band around the first, on a column-wise
+   opening (which removes stars but keeps thin tree tips), allowing steep steps. On the practice image the line is within
+   3 pixels of the true horizon in 99% of columns away from the trees, with a 2-pixel median error along tree sides.
+   Corrections: "Draw a correction" replaces the stretch of line you draw over; "Straight line" takes two clicks;
+   "Move line" shifts it; "Edge softness" blends sky and ground across the line; Undo; "No landscape (all sky)".
+3. **Sky background**: sample points on a grid (12 to 48), each placed at the darkest sky in its grid cell so points
+   stay off the Milky Way, plus an optional row just above the horizon (where light pollution is strongest). Each point
+   takes a star-rejecting median. A plane, 2nd or 3rd order surface is fitted per color; points far brighter than a
+   gentle reference surface are left out automatically (shown in purple), except the horizon row and hand-placed points.
+   The surface is held level beyond the outermost points, so it never runs away in the corners. It is subtracted from the
+   sky only (the landscape is untouched), with a Strength slider and a "Sky level after" that is the same for all colors
+   when "Neutral sky color" is checked. Points can be shown, left out or added by clicking. On the practice image the
+   spread of sky brightness away from the Milky Way fell from 22.9 to 4.7 levels, and the color cast from 51 to 15.
+4. **Sky adjustments** and 5. **Foreground adjustments**: black point, brightness (the midtone transfer function used in
+   astronomy software), contrast (an S-curve), saturation and white point, each with a histogram of the result and an
+   Auto button. Auto never stretches a narrow range to full black-to-white, so noise in a dark landscape is not amplified.
+6. **Save** as JPG or PNG at full resolution.
+
+Views at the top of the screen: Result, Original, Sky and ground (the mask), and Sky background (the fitted surface).
+
 ## Data credits
 
 - Surface: LRO Camera (LROC) Wide Angle Camera mosaic, NASA/GSFC/Arizona State University, distributed in the NASA Scientific Visualization Studio CGI Moon Kit (Ernie Wright).
