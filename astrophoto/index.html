@@ -118,6 +118,7 @@ body.dropping #welcome .box,body.dropping #cv{outline:3px dashed var(--gold);out
     <div class="sl" style="margin-top:8px"><span>Move line</span><input type="range" id="hzOff" min="-100" max="100" step="1" value="0"><output id="hzOffV">0</output></div>
     <div class="sl"><span>Edge softness</span><input type="range" id="hzFeather" min="0" max="40" step="1" value="3"><output id="hzFeatherV">3</output></div>
     <label class="chk"><input type="checkbox" id="hzShow" checked>Show the horizon line</label>
+    <button class="btn gold wide" id="hzDone" disabled style="margin-top:4px">Done editing the horizon</button>
     <div class="btns" style="margin-top:4px"><button class="btn" id="hzUndo" disabled>Undo last change</button><button class="btn" id="hzAllSky" disabled>No landscape (all sky)</button></div>
   </div>
 
@@ -129,7 +130,9 @@ body.dropping #welcome .box,body.dropping #cv{outline:3px dashed var(--gold);out
     <label class="chk"><input type="checkbox" id="bgHz" checked>Add a row of points just above the horizon</label>
     <div class="row"><label for="bgOrder">Surface shape</label><select id="bgOrder" style="width:150px"><option value="1">Flat tilt (plane)</option><option value="2">Gentle curve</option><option value="3" selected>More curved</option></select></div>
     <button class="btn wide" id="bgEdit" disabled>Show and edit the sample points</button>
-    <div class="note" id="bgEditNote" style="display:none">Each point samples the sky in the square around it, ignoring stars. Click a point to leave it out (for example one on the Milky Way, a tree or a bright star), click it again to bring it back, or click empty sky to add one. Points below the horizon are not used.</div>
+    <div class="note" id="bgEditNote" style="display:none">Each point samples the sky in the square around it, ignoring stars. <b>Drag</b> a point to move it onto clear, dark sky.
+      <b>Click</b> a point to leave it out (for example one on the Milky Way, a tree or a bright star), click it again to bring it back, or click empty sky to add one.
+      Points below the horizon are not used. Once the background has been removed, every change here updates it right away.</div>
     <div class="btns" style="margin-top:8px"><button class="btn gold" id="bgRun" disabled>Remove sky background</button><button class="btn" id="bgReset" disabled>Reset</button></div>
     <div class="sl" style="margin-top:8px"><span>Strength</span><input type="range" id="bgStrength" min="0" max="100" step="1" value="100"><output id="bgStrengthV">100%</output></div>
     <div class="sl"><span>Sky level after</span><input type="range" id="bgLevel" min="0" max="40" step="0.5" value="6"><output id="bgLevelV">6%</output></div>
@@ -246,7 +249,8 @@ async function openBlob(blob, name) {
     $('hzOff').value = 0; $('hzOffV').textContent = '0';
     $('hzFeather').value = Math.max(1, Math.round(h / 600)); $('hzFeatherV').textContent = $('hzFeather').value;
     $('welcome').style.display = 'none'; $('viewBar').style.display = 'block';
-    for (const id of ['hzFind', 'hzAllSky', 'bgEdit', 'bgRun', 'skyAuto', 'fgAuto', 'saveBtn']) $(id).disabled = false;
+    for (const id of ['hzFind', 'hzAllSky', 'hzDone', 'bgEdit', 'bgRun', 'skyAuto', 'fgAuto', 'saveBtn']) $(id).disabled = false;
+    $('hzShow').checked = true; hzLabel();
     $('bgReset').disabled = true; $('bgNote').textContent = '';
     $('imgInfo').innerHTML = `<table class="info"><tr><td>File</td><td>${esc(name)}</td></tr><tr><td>Size</td><td>${Wf} × ${Hf} pixels</td></tr>` +
       (s > 1 ? `<tr><td>Preview</td><td>${w} × ${h} (saving uses the full size)</td></tr>` : '') + '</table>';
@@ -363,7 +367,15 @@ $('hzUndo').onclick = () => { if (!undo.length) return; hy = undo.pop(); $('hzUn
 $('hzAllSky').onclick = () => { if (!work) return; pushUndo(); hy.fill(work.h + 60); $('hzOff').value = 0; $('hzOffV').textContent = '0'; horizonChanged(); };
 $('hzOff').oninput = e => { $('hzOffV').textContent = e.target.value; horizonChanged(); };
 $('hzFeather').oninput = e => { $('hzFeatherV').textContent = e.target.value; needProcess = true; kick(); };
-$('hzShow').onchange = () => { needDraw = true; kick(); };
+function hzLabel() { $('hzDone').textContent = $('hzShow').checked ? 'Done editing the horizon' : 'Edit the horizon'; $('hzDone').classList.toggle('gold', $('hzShow').checked); }
+$('hzShow').onchange = () => { hzLabel(); needDraw = true; kick(); };
+// finished with the horizon: hide the line and go back to moving the photo; pressed again, the line comes back for editing
+$('hzDone').onclick = () => {
+  const done = $('hzShow').checked;
+  $('hzShow').checked = !done; hzLabel();
+  if (done && (mode === 'draw' || mode === 'line')) setMode('pan');
+  needDraw = true; kick();
+};
 function applyStroke(pts) {
   if (pts.length < 2) return;
   pts.sort((a, b) => a[0] - b[0]);
@@ -448,9 +460,10 @@ function fitSurface(us, vs, vals, order) {
   return { T, coef: N.map((r, i) => Math.abs(r[i]) < 1e-12 ? 0 : r[m] / r[i]) };
 }
 const surfAt = (S, u, v) => { let z = 0; for (let k = 0; k < S.T.length; k++) z += S.coef[k] * u ** S.T[k][0] * v ** S.T[k][1]; return z; };
-async function runBackground() {
+async function runBackground(quiet) {
   if (!work) return;
-  busy('Sampling the sky…'); await tick();
+  const first = !bg.model;
+  if (quiet !== true) { busy('Sampling the sky…'); await tick(); }
   try {
     const pts = bg.points.filter(usable);
     if (pts.length < 4) throw new Error('Too few sample points in the sky. Add points above the horizon, or use more sample points.');
@@ -485,13 +498,15 @@ async function runBackground() {
     $('bgNote').innerHTML = `Removed a smooth ${['', 'plane', 'gentle curve', 'curved surface'][order]} fitted through ${P2.length} sample points. ` +
       (nAuto ? `${nAuto} point${nAuto > 1 ? 's were' : ' was'} left out automatically for being much brighter than the sky around ${nAuto > 1 ? 'them' : 'it'} (often the Milky Way); they show in purple under <b>Show and edit the sample points</b>. ` : '') +
       `Use <b>Sky background</b> at the top of the screen to see what was removed, and Strength or Sky level to fine-tune.`;
-    // open the sky adjustments next, and give them a sensible start
-    $('secSky').classList.remove('closed'); autoAdjust('sky');
+    // the first time: open the sky adjustments next, and give them a sensible start (later refits keep the student's settings)
+    if (first && quiet !== true) { $('secSky').classList.remove('closed'); autoAdjust('sky'); }
     needProcess = true; kick(); updateSums();
   } catch (e) { console.error(e); toast(e.message || String(e)); }
   busy('');
 }
-$('bgRun').onclick = runBackground;
+$('bgRun').onclick = () => runBackground();
+let refitTimer = null;
+function refitSoon() { if (!bg.model) return; clearTimeout(refitTimer); refitTimer = setTimeout(() => runBackground(true), 120); }
 $('bgReset').onclick = () => { bg.model = null; $('bgReset').disabled = true; $('bgNote').textContent = 'Back to the original sky.'; for (const P of bg.points) { P.val = null; P.auto = false; } needProcess = true; kick(); updateSums(); };
 $('bgGrid').onchange = () => { bg.edited = false; genPoints(); };
 $('bgHz').onchange = () => { bg.edited = false; genPoints(); };
@@ -505,7 +520,12 @@ function editPoint(fx, fy) {
   if (best >= 0) { const P = bg.points[best]; P.auto = false; if (P.user) bg.points.splice(best, 1); else P.on = !P.on; }
   else if (fx >= 0 && fy >= 0 && fx < work.w && fy < effHy(fx) - feather()) bg.points.push({ x: fx, y: fy, on: true, user: true });
   else toast('New sample points go in the sky, above the horizon line.');
-  bg.edited = true; needDraw = true; kick();
+  bg.edited = true; needDraw = true; kick(); refitSoon();
+}
+function pointNear(sx, sy) {
+  let best = -1, bd = 14;
+  bg.points.forEach((P, i) => { const [x, y] = toScreen(P.x, P.y), d = Math.hypot(x - sx, y - sy); if (d < bd) { bd = d; best = i; } });
+  return best;
 }
 
 // ---------------------------------------------------------------- tone adjustments
@@ -751,11 +771,13 @@ const MODE_NOTES = {
 };
 function setMode(m) {
   mode = m; stroke = null; lineA = null;
+  if ((m === 'draw' || m === 'line') && !$('hzShow').checked) { $('hzShow').checked = true; hzLabel(); }
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === m);
   cv.className = m === 'pan' ? '' : m;
   $('modeNote').textContent = MODE_NOTES[m === 'points' ? 'pan' : m];
   $('bgEdit').classList.toggle('on', m === 'points'); $('bgEdit').textContent = m === 'points' ? 'Done editing the sample points' : 'Show and edit the sample points';
   $('bgEditNote').style.display = m === 'points' ? '' : 'none';
+  cv.style.cursor = '';
   needDraw = true; kick();
 }
 $('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
@@ -765,6 +787,7 @@ cv.addEventListener('pointerdown', e => {
   if (ptrs.size === 1) {
     drag = { x: e.clientX, y: e.clientY, ox: view.ox, oy: view.oy, moved: false };
     if (mode === 'draw' && work) { stroke = [toImage(e.clientX, e.clientY)]; drag.drawing = true; }
+    if (mode === 'points' && work) { const k = pointNear(e.clientX, e.clientY); if (k >= 0) { drag.point = k; const P = bg.points[k]; drag.px = P.x; drag.py = P.y; } }
   }
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: view.zoom }; drag = null; stroke = null; }
 });
@@ -776,15 +799,20 @@ cv.addEventListener('pointermove', e => {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 4) { drag.moved = true; if (!drag.drawing) cv.classList.add('dragging'); }
     if (drag.drawing) { stroke.push(toImage(e.clientX, e.clientY)); needDraw = true; kick(); }
+    else if (drag.point !== undefined) {
+      if (drag.moved) { const P = bg.points[drag.point]; P.x = clamp(drag.px + dx / view.zoom, 0, work.w - 1); P.y = clamp(drag.py + dy / view.zoom, 0, work.h - 1); P.val = null; P.auto = false; P.on = true; needDraw = true; kick(); }
+    }
     else if (drag.moved && work) { view.ox = drag.ox - dx / view.zoom; view.oy = drag.oy - dy / view.zoom; needDraw = true; kick(); }
   }
   if (mode === 'line' && lineA) { needDraw = true; kick(); }
+  if (mode === 'points' && !drag) cv.style.cursor = pointNear(e.clientX, e.clientY) >= 0 ? 'move' : '';
   readout(e.clientX, e.clientY);
 });
 const endPtr = e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
   if (drag && e.type === 'pointerup' && work) {
     if (drag.drawing) { if (drag.moved && stroke) applyStroke(stroke); stroke = null; needDraw = true; kick(); }
+    else if (drag.point !== undefined && drag.moved) { bg.edited = true; refitSoon(); }
     else if (!drag.moved) {
       const [fx, fy] = toImage(e.clientX, e.clientY);
       if (mode === 'line') { if (!lineA) lineA = [fx, fy]; else { applyLine(lineA, [fx, fy]); lineA = null; } needDraw = true; kick(); }

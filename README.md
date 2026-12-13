@@ -304,13 +304,15 @@ every step to the full-size photo in strips.
    3 pixels of the true horizon in 99% of columns away from the trees, with a 2-pixel median error along tree sides.
    Corrections: "Draw a correction" replaces the stretch of line you draw over; "Straight line" takes two clicks;
    "Move line" shifts it; "Edge softness" blends sky and ground across the line; Undo; "No landscape (all sky)".
+   "Done editing the horizon" hides the line (and becomes "Edit the horizon" to bring it back).
 3. **Sky background**: sample points on a grid (12 to 48), each placed at the darkest sky in its grid cell so points
    stay off the Milky Way, plus an optional row just above the horizon (where light pollution is strongest). Each point
    takes a star-rejecting median. A plane, 2nd or 3rd order surface is fitted per color; points far brighter than a
    gentle reference surface are left out automatically (shown in purple), except the horizon row and hand-placed points.
    The surface is held level beyond the outermost points, so it never runs away in the corners. It is subtracted from the
    sky only (the landscape is untouched), with a Strength slider and a "Sky level after" that is the same for all colors
-   when "Neutral sky color" is checked. Points can be shown, left out or added by clicking. On the practice image the
+   when "Neutral sky color" is checked. Points can be shown, dragged to new positions, left out or added by clicking;
+   once the background has been removed, each change refits it at once without resetting the sky adjustments. On the practice image the
    spread of sky brightness away from the Milky Way fell from 22.9 to 4.7 levels, and the color cast from 51 to 15.
 4. **Sky adjustments** and 5. **Foreground adjustments**: black point, brightness (the midtone transfer function used in
    astronomy software), contrast (an S-curve), saturation and white point, each with a histogram of the result and an
