@@ -128,14 +128,14 @@ body.dropping #welcome .box,body.dropping #cv{outline:3px dashed var(--gold);out
     <div class="note" style="margin-top:0">Light pollution, moonlight and vignetting leave a glow across the sky. The studio samples the sky at a set of points,
       fits a smooth surface through them and subtracts it from the sky only. The landscape is left alone.</div>
     <div class="row" style="margin-top:8px"><label for="bgGrid">Sample points</label><select id="bgGrid" style="width:150px"><option value="4x3">12 (4 × 3)</option><option value="5x4" selected>20 (5 × 4)</option><option value="6x5">30 (6 × 5)</option><option value="8x6">48 (8 × 6)</option></select></div>
-    <label class="chk"><input type="checkbox" id="bgHz" checked>Add a row of points just above the horizon</label>
+    <label class="chk"><input type="checkbox" id="bgHz">Add a row of points just above the horizon</label>
     <div class="row"><label for="bgOrder">Surface shape</label><select id="bgOrder" style="width:150px"><option value="1">Flat tilt (plane)</option><option value="2">Gentle curve</option><option value="3" selected>More curved</option></select></div>
     <button class="btn wide" id="bgEdit" disabled>Show and edit the sample points</button>
     <div class="note" id="bgEditNote" style="display:none">Each point samples the sky in the square around it, ignoring stars. <b>Drag</b> a point to move it onto clear, dark sky.
       <b>Click</b> a point to leave it out (for example one on the Milky Way, a tree or a bright star), click it again to bring it back, or click empty sky to add one.
       Points below the horizon are not used. Once the background has been removed, every change here updates it right away.</div>
     <div class="btns" style="margin-top:8px"><button class="btn gold" id="bgRun" disabled>Remove sky background</button><button class="btn" id="bgReset" disabled>Reset</button></div>
-    <div class="sl" style="margin-top:8px"><span>Strength</span><input type="range" id="bgStrength" min="0" max="100" step="1" value="100"><output id="bgStrengthV">100%</output></div>
+    <div class="sl" style="margin-top:8px"><span>Strength</span><input type="range" id="bgStrength" min="0" max="100" step="1" value="15"><output id="bgStrengthV">15%</output></div>
     <div class="sl"><span>Sky level after</span><input type="range" id="bgLevel" min="0" max="40" step="0.5" value="6"><output id="bgLevelV">6%</output></div>
     <label class="chk"><input type="checkbox" id="bgNeutral" checked>Neutral sky color (removes orange or green casts)</label>
     <div class="note" id="bgNote"></div>
