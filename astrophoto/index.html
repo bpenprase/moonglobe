@@ -113,8 +113,9 @@ body.dropping #welcome .box,body.dropping #cv{outline:3px dashed var(--gold);out
     <h2><span class="num">2</span>Horizon</h2>
     <button class="btn gold wide" id="hzFind" disabled>Find the horizon</button>
     <div class="note" id="hzNote">The line between the sky and the landscape. The studio finds it automatically; check it and correct it where needed.</div>
-    <div class="seg" id="mode" style="margin-top:8px"><button data-m="pan" class="on">Move the photo</button><button data-m="draw">Draw a correction</button><button data-m="line">Straight line</button></div>
+    <div class="seg" id="mode" style="margin-top:8px"><button data-m="pan" class="on">Move the photo</button><button data-m="draw">Draw a correction</button><button data-m="line">Draw straight line</button></div>
     <div class="note" id="modeNote">Drag to move the photo. Scroll or pinch to zoom.</div>
+    <label class="chk" id="lineExtWrap" style="display:none"><input type="checkbox" id="lineExt">Extend the line across the whole photo (for a sea or a flat plain)</label>
     <div class="sl" style="margin-top:8px"><span>Move line</span><input type="range" id="hzOff" min="-100" max="100" step="1" value="0"><output id="hzOffV">0</output></div>
     <div class="sl"><span>Edge softness</span><input type="range" id="hzFeather" min="0" max="40" step="1" value="3"><output id="hzFeatherV">3</output></div>
     <label class="chk"><input type="checkbox" id="hzShow" checked>Show the horizon line</label>
@@ -355,7 +356,7 @@ function findHorizon() {
   for (let x = w2 - 1; x >= 0; x--) { hy[x] = yb; if (x > 0) yb = bk[x * h2 + yb]; }
   undo.length = 0; $('hzUndo').disabled = true;
   $('hzOff').value = 0; $('hzOffV').textContent = '0';
-  $('hzNote').innerHTML = 'Found the horizon (the cyan line). Check it, especially around trees and buildings, and correct it with <b>Draw a correction</b> or <b>Straight line</b> if needed.';
+  $('hzNote').innerHTML = 'Found the horizon (the cyan line). Check it, especially around trees and buildings, and correct it with <b>Draw a correction</b> or <b>Draw straight line</b> if needed.';
   horizonChanged();
 }
 function horizonChanged() {
@@ -390,10 +391,14 @@ function applyStroke(pts) {
   }
   horizonChanged();
 }
+// a straight line between two clicks; only that stretch of the horizon is replaced, unless "extend" is ticked
 function applyLine(a, b) {
   if (Math.abs(b[0] - a[0]) < 2) return;
+  const ext = $('lineExt').checked;
+  const x0 = ext ? 0 : Math.max(0, Math.ceil(Math.min(a[0], b[0]))), x1 = ext ? work.w - 1 : Math.min(work.w - 1, Math.floor(Math.max(a[0], b[0])));
+  if (x1 < x0) return;
   pushUndo(); const off = offsetPx();
-  for (let x = 0; x < work.w; x++) hy[x] = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) - off;
+  for (let x = x0; x <= x1; x++) hy[x] = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) - off;
   horizonChanged();
 }
 
@@ -766,7 +771,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clie
 const MODE_NOTES = {
   pan: 'Drag to move the photo. Scroll or pinch to zoom.',
   draw: 'Drag along the true horizon over the part that is wrong, from left to right or right to left. That stretch of the line is replaced by what you draw. Zoom in for precise work.',
-  line: 'Click once at one end of the horizon and once at the other. Good for a sea or a flat plain. Esc cancels.',
+  line: 'Click where the straight stretch begins and again where it ends. Only the horizon between your two clicks is replaced. Esc cancels the first click.',
   points: ''
 };
 function setMode(m) {
@@ -775,6 +780,7 @@ function setMode(m) {
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === m);
   cv.className = m === 'pan' ? '' : m;
   $('modeNote').textContent = MODE_NOTES[m === 'points' ? 'pan' : m];
+  $('lineExtWrap').style.display = m === 'line' ? '' : 'none';
   $('bgEdit').classList.toggle('on', m === 'points'); $('bgEdit').textContent = m === 'points' ? 'Done editing the sample points' : 'Show and edit the sample points';
   $('bgEditNote').style.display = m === 'points' ? '' : 'none';
   cv.style.cursor = '';

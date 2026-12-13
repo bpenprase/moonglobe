@@ -302,7 +302,8 @@ every step to the full-size photo in strips.
    traced across the columns. A second path is traced at preview detail in a band around the first, on a column-wise
    opening (which removes stars but keeps thin tree tips), allowing steep steps. On the practice image the line is within
    3 pixels of the true horizon in 99% of columns away from the trees, with a 2-pixel median error along tree sides.
-   Corrections: "Draw a correction" replaces the stretch of line you draw over; "Straight line" takes two clicks;
+   Corrections: "Draw a correction" replaces the stretch of line you draw over; "Draw straight line" takes two clicks and
+   replaces only the stretch between them (or the whole width, with "Extend the line across the whole photo");
    "Move line" shifts it; "Edge softness" blends sky and ground across the line; Undo; "No landscape (all sky)".
    "Done editing the horizon" hides the line (and becomes "Edit the horizon" to bring it back).
 3. **Sky background**: sample points on a grid (12 to 48), each placed at the darkest sky in its grid cell so points
